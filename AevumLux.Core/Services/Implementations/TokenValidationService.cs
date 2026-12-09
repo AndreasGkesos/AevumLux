@@ -108,7 +108,7 @@ public sealed class TokenValidationService : ITokenValidationService
         }
         catch (SecurityTokenInvalidIssuerException ex)
         {
-            result.Checks.Add(Failed("Issuer", "The token issuer matches the expected issuer.", ex.Message, expectedIssuer: expectedIssuer));
+            result.Checks.Add(Failed("Issuer", "The token issuer matches the expected issuer.", ex.Message + TrailingSlashHint(rawToken, expectedIssuer, handler), expectedIssuer: expectedIssuer));
         }
         catch (SecurityTokenInvalidAudienceException ex)
         {
@@ -160,6 +160,23 @@ public sealed class TokenValidationService : ITokenValidationService
         ActualValue = actual,
         ExpectedValue = expected,
     };
+
+    /// <summary>
+    /// Issuer comparison is an exact string match (as a real API would do it). When the token's
+    /// issuer and the expected one differ only by a trailing slash — the most common cause of an
+    /// otherwise baffling mismatch — say so explicitly.
+    /// </summary>
+    private static string TrailingSlashHint(string rawToken, string expectedIssuer, JwtSecurityTokenHandler handler)
+    {
+        var tokenIssuer = handler.ReadJwtToken(rawToken).Issuer;
+        if (string.IsNullOrEmpty(tokenIssuer) ||
+            !string.Equals(tokenIssuer.TrimEnd('/'), expectedIssuer.TrimEnd('/'), StringComparison.Ordinal))
+            return string.Empty;
+
+        return tokenIssuer.EndsWith('/')
+            ? " Hint: the token's issuer ends with a trailing '/' but the expected issuer doesn't — add the '/' to match exactly."
+            : " Hint: the expected issuer ends with a trailing '/' but the token's issuer doesn't — remove the '/' to match exactly.";
+    }
 
     private static ValidationCheck Failed(string name, string description, string reason, string? expectedIssuer = null) => new()
     {

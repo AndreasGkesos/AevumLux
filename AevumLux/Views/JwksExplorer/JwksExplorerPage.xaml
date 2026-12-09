@@ -25,19 +25,33 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
+            <ComboBox
+                Grid.Row="0" Grid.ColumnSpan="2"
+                Header="Saved provider (optional — autofills the fields; edit freely after)"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{x:Bind ViewModel.Providers}"
+                SelectedItem="{x:Bind ViewModel.SelectedProvider, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Converter={StaticResource ProviderToNameConverter}}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
             <TextBox
-                Grid.Row="0" Grid.Column="0"
+                Grid.Row="1" Grid.Column="0"
                 Text="{x:Bind ViewModel.JwksUri, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 PlaceholderText="JWKS URI (e.g. https://issuer/.well-known/jwks.json)" />
 
             <Button
-                Grid.Row="0" Grid.Column="1"
+                Grid.Row="1" Grid.Column="1"
                 Content="Fetch"
                 Style="{StaticResource AccentButtonStyle}"
                 Command="{x:Bind ViewModel.FetchCommand}"
@@ -45,7 +59,7 @@
                 VerticalAlignment="Stretch" />
 
             <TextBox
-                Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
                 Text="{x:Bind ViewModel.RawToken, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 PlaceholderText="Optional: paste a JWT here to highlight the matching key by kid"
                 FontFamily="Cascadia Code, Consolas, Courier New"

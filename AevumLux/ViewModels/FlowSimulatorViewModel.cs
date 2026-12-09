@@ -31,7 +31,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
 {
     private readonly IFlowSimulatorService _flowSimulatorService;
     private readonly IDiscoveryService _discoveryService;
-    private readonly IProviderRepository _providerRepository;
+    private readonly ProviderPicker _providerPicker;
     private readonly IAppSettingsService _appSettings;
     private readonly ITestIdpProcessService _testIdp;
     private readonly ILogger<FlowSimulatorViewModel> _logger;
@@ -51,10 +51,10 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     private SimulatedFlowType _selectedFlow = SimulatedFlowType.ClientCredentials;
 
     /// <summary>
-    /// Scenario providers only (seeded to pair with a AevumLux.TestIdentityServer scenario).
-    /// Manual providers from Provider Manager are intentionally excluded here — selecting one
-    /// is a convenience that autofills the fields below, never the only way to fill them in.
-    /// The first entry is always the "type your own" placeholder.
+    /// The user's own providers from Provider Manager, then the seeded scenario providers
+    /// (paired with AevumLux.TestIdentityServer). Selecting one is a convenience that autofills
+    /// the fields below, never the only way to fill them in. The first entry is always the
+    /// "type your own" placeholder.
     /// </summary>
     public ObservableCollection<OidcProvider?> Providers { get; } = [];
 
@@ -136,14 +136,14 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     public FlowSimulatorViewModel(
         IFlowSimulatorService flowSimulatorService,
         IDiscoveryService discoveryService,
-        IProviderRepository providerRepository,
+        ProviderPicker providerPicker,
         IAppSettingsService appSettings,
         ITestIdpProcessService testIdp,
         ILogger<FlowSimulatorViewModel> logger)
     {
         _flowSimulatorService = flowSimulatorService;
         _discoveryService = discoveryService;
-        _providerRepository = providerRepository;
+        _providerPicker = providerPicker;
         _appSettings = appSettings;
         _testIdp = testIdp;
         _logger = logger;
@@ -167,10 +167,9 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
 
     private async Task LoadProvidersAsync()
     {
-        var providers = await _providerRepository.GetAllAsync();
         Providers.Clear();
-        Providers.Add(null); // "Type your own" — clears/leaves the fields as manual entry.
-        foreach (var provider in providers.Where(p => p.Source == ProviderSource.Scenario))
+        // First entry is null: "Type your own" — leaves the fields as manual entry.
+        foreach (var provider in await _providerPicker.LoadAsync(includeScenarios: true))
             Providers.Add(provider);
     }
 

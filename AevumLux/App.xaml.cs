@@ -212,6 +212,7 @@ public partial class App : Application
 
     private static void RegisterViewModels(IServiceCollection services)
     {
+        services.AddTransient<ProviderPicker>();
         services.AddTransient<ShellViewModel>();
         services.AddTransient<DiscoveryViewModel>();
         services.AddTransient<JwtDecoderViewModel>();

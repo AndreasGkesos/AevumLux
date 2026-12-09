@@ -17,6 +17,19 @@ public sealed partial class DiscoveryViewModel : ObservableObject
     private readonly IDiscoveryService _discoveryService;
     private readonly ISessionHistoryService _sessionHistory;
     private readonly ILogger<DiscoveryViewModel> _logger;
+    private readonly ProviderPicker _providerPicker;
+
+    /// <summary>Saved providers for the optional picker; first entry is the "type your own" placeholder.</summary>
+    public ObservableCollection<OidcProvider?> Providers { get; } = [];
+
+    [ObservableProperty]
+    private OidcProvider? _selectedProvider;
+
+    partial void OnSelectedProviderChanged(OidcProvider? value)
+    {
+        if (value is not null)
+            IssuerUrl = value.IssuerUrl;
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(FetchCommand))]
@@ -44,11 +57,19 @@ public sealed partial class DiscoveryViewModel : ObservableObject
 
     public ObservableCollection<DiscoveryGroup> Groups { get; } = [];
 
-    public DiscoveryViewModel(IDiscoveryService discoveryService, ISessionHistoryService sessionHistory, ILogger<DiscoveryViewModel> logger)
+    public DiscoveryViewModel(IDiscoveryService discoveryService, ISessionHistoryService sessionHistory, ILogger<DiscoveryViewModel> logger, ProviderPicker providerPicker)
     {
+        _providerPicker = providerPicker;
         _discoveryService = discoveryService;
         _sessionHistory = sessionHistory;
         _logger = logger;
+        _ = LoadProvidersAsync();
+    }
+
+    private async Task LoadProvidersAsync()
+    {
+        foreach (var provider in await _providerPicker.LoadAsync())
+            Providers.Add(provider);
     }
 
     [RelayCommand(CanExecute = nameof(CanFetch))]

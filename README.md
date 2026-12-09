@@ -19,7 +19,7 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 | JWKS Explorer | Visual display of all keys with kid matching against a provided token | Built |
 | Scope Analyser | Standard vs custom scope classification, plain English descriptions, and cross-check against claims actually present in the token | Built |
 | Token Diff | Side-by-side diff with green/red/amber highlights for added, removed and changed claims | Built |
-| Provider Manager | Save named providers (name, issuer URL, JWKS URI) for quick reuse | Built (thin — no client secrets/flow config yet, not yet wired into other pages) |
+| Provider Manager | Save named providers (name, issuer URL, JWKS URI) for quick reuse | Built (thin — no client secrets/flow config yet; saved providers autofill Discovery, JWKS, Token Validator and Flow Simulator) |
 | Flow Simulator | Step-by-step simulation of OAuth 2.0 / OIDC flows (Authorization Code + PKCE, Client Credentials, Device Code, Refresh Token, Implicit, ROPC) with full, live HTTP request/response visibility, shown as a two-column client/IdP timeline | Built and verified against the bundled AevumLux.TestIdentityServer; not tested against real-world providers |
 | Flow Explanations | Static reference — one page per flow, what it is, real-world usage, request/response contract | Built |
 | Settings | Toggle for showing/hiding Flow Explanations and per-step teaching text in Flow Simulator (when on, also shows the Test Identity Provider's status, Start/Stop controls, local URL and live log); an always-visible Logs card with an Open Log Folder button, the resolved log path, and a live-adjustable log level (Debug/Information/Warning) | Minimal |
@@ -32,7 +32,6 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 - **A device_code verification edge case in the test server can throw instead of failing cleanly.** Submitting an invalid/expired `user_code` to `AevumLux.TestIdentityServer`'s `/connect/verify` endpoint can hit an `ArgumentNullException` inside OpenIddict's own device-flow internals rather than returning a normal failed result. It's caught and handled as a clean failure, but the underlying cause hasn't been tracked down — see the `TODO` comment in `Program.cs`.
 - **No "decode this token" shortcut between pages.** Flow Simulator can't jump a token it just received straight into JWT Decoder or Claims Inspector — every page in the app is currently parameterless and resolved fresh, so there's no cross-page navigation-with-data mechanism yet. Copy/paste works fine in the meantime.
 - **Session History has no UI.** The backend already logs every Decode/Fetch/Validate action in-session, but there's no page to view that history yet.
-- **Provider Manager isn't wired into the other pages.** Saved providers can be created and managed, but Discovery Explorer, Token Validator and JWKS Explorer don't yet offer a "pick a saved provider" dropdown — only Flow Simulator reads from the provider list right now.
 
 ---
 

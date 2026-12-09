@@ -26,14 +26,28 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
+            <ComboBox
+                Grid.Row="0" Grid.ColumnSpan="2"
+                Header="Saved provider (optional — autofills the fields; edit freely after)"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{x:Bind ViewModel.Providers}"
+                SelectedItem="{x:Bind ViewModel.SelectedProvider, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Converter={StaticResource ProviderToNameConverter}}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
             <TextBox
-                Grid.Row="0" Grid.Column="0"
+                Grid.Row="1" Grid.Column="0"
                 Text="{x:Bind ViewModel.RawToken, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 PlaceholderText="Paste your JWT here (eyJ…)"
                 FontFamily="Cascadia Code, Consolas, Courier New"
@@ -43,14 +57,14 @@
                 AcceptsReturn="False" />
 
             <Button
-                Grid.Row="0" Grid.Column="1"
+                Grid.Row="1" Grid.Column="1"
                 Content="Validate"
                 Style="{StaticResource AccentButtonStyle}"
                 Command="{x:Bind ViewModel.ValidateCommand}"
                 MinWidth="90"
                 VerticalAlignment="Stretch" />
 
-            <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
+            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
                 <TextBox
                     Text="{x:Bind ViewModel.JwksUri, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     PlaceholderText="JWKS URI (e.g. https://issuer/.well-known/jwks.json)"

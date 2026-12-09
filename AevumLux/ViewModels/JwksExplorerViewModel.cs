@@ -14,6 +14,29 @@ public sealed partial class JwksExplorerViewModel : ObservableObject
     private readonly ITokenValidationService _tokenValidationService;
     private readonly IJwtService _jwtService;
     private readonly ILogger<JwksExplorerViewModel> _logger;
+    private readonly ProviderPicker _providerPicker;
+
+    /// <summary>Saved providers for the optional picker; first entry is the "type your own" placeholder.</summary>
+    public ObservableCollection<OidcProvider?> Providers { get; } = [];
+
+    [ObservableProperty]
+    private OidcProvider? _selectedProvider;
+
+    async partial void OnSelectedProviderChanged(OidcProvider? value)
+    {
+        if (value is null) return;
+
+        try
+        {
+            ErrorMessage = null;
+            JwksUri = await _providerPicker.ResolveJwksUriAsync(value);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not resolve JWKS URI for saved provider. ProviderUrl={ProviderUrl}", value.IssuerUrl);
+            ErrorMessage = $"Couldn't find a JWKS URI for '{value.Name}': {ex.Message}";
+        }
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(FetchCommand))]
@@ -36,11 +59,19 @@ public sealed partial class JwksExplorerViewModel : ObservableObject
 
     public ObservableCollection<ExplorerKey> Keys { get; } = [];
 
-    public JwksExplorerViewModel(ITokenValidationService tokenValidationService, IJwtService jwtService, ILogger<JwksExplorerViewModel> logger)
+    public JwksExplorerViewModel(ITokenValidationService tokenValidationService, IJwtService jwtService, ILogger<JwksExplorerViewModel> logger, ProviderPicker providerPicker)
     {
+        _providerPicker = providerPicker;
         _tokenValidationService = tokenValidationService;
         _jwtService = jwtService;
         _logger = logger;
+        _ = LoadProvidersAsync();
+    }
+
+    private async Task LoadProvidersAsync()
+    {
+        foreach (var provider in await _providerPicker.LoadAsync())
+            Providers.Add(provider);
     }
 
     [RelayCommand(CanExecute = nameof(CanFetch))]

@@ -48,11 +48,10 @@
                         </ComboBox>
 
                         <ComboBox
-                            Header="Scenario provider (optional — autofills the fields below; edit freely after, or skip this and type your own for any IdP)"
+                            Header="Saved provider (optional — autofills the fields below; edit freely after, or skip this and type your own for any IdP)"
                             HorizontalAlignment="Stretch"
                             ItemsSource="{x:Bind ViewModel.Providers}"
-                            SelectedItem="{x:Bind ViewModel.SelectedProvider, Mode=TwoWay}"
-                            Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            SelectedItem="{x:Bind ViewModel.SelectedProvider, Mode=TwoWay}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding Converter={StaticResource ProviderToNameConverter}}" />

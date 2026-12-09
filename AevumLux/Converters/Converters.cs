@@ -151,7 +151,9 @@ public sealed class FlowStepStatusToFailedVisibilityConverter : IValueConverter
 public sealed class ProviderToNameConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is OidcProvider provider ? provider.Name : "(Type your own — no scenario provider)";
+        value is OidcProvider provider
+            ? (provider.Source == ProviderSource.Scenario ? $"[Scenario] {provider.Name}" : provider.Name)
+            : "(Type your own)";
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
         throw new NotSupportedException();

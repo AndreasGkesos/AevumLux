@@ -14,6 +14,30 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
     private readonly ITokenValidationService _tokenValidationService;
     private readonly ISessionHistoryService _sessionHistory;
     private readonly ILogger<TokenValidatorViewModel> _logger;
+    private readonly ProviderPicker _providerPicker;
+
+    /// <summary>Saved providers for the optional picker; first entry is the "type your own" placeholder.</summary>
+    public ObservableCollection<OidcProvider?> Providers { get; } = [];
+
+    [ObservableProperty]
+    private OidcProvider? _selectedProvider;
+
+    async partial void OnSelectedProviderChanged(OidcProvider? value)
+    {
+        if (value is null) return;
+
+        ExpectedIssuer = value.IssuerUrl;
+        try
+        {
+            ErrorMessage = null;
+            JwksUri = await _providerPicker.ResolveJwksUriAsync(value);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not resolve JWKS URI for saved provider. ProviderUrl={ProviderUrl}", value.IssuerUrl);
+            ErrorMessage = $"Couldn't find a JWKS URI for '{value.Name}': {ex.Message}";
+        }
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ValidateCommand))]
@@ -52,11 +76,19 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
 
     public ObservableCollection<ValidationCheck> Checks { get; } = [];
 
-    public TokenValidatorViewModel(ITokenValidationService tokenValidationService, ISessionHistoryService sessionHistory, ILogger<TokenValidatorViewModel> logger)
+    public TokenValidatorViewModel(ITokenValidationService tokenValidationService, ISessionHistoryService sessionHistory, ILogger<TokenValidatorViewModel> logger, ProviderPicker providerPicker)
     {
+        _providerPicker = providerPicker;
         _tokenValidationService = tokenValidationService;
         _sessionHistory = sessionHistory;
         _logger = logger;
+        _ = LoadProvidersAsync();
+    }
+
+    private async Task LoadProvidersAsync()
+    {
+        foreach (var provider in await _providerPicker.LoadAsync())
+            Providers.Add(provider);
     }
 
     [RelayCommand(CanExecute = nameof(CanValidate))]

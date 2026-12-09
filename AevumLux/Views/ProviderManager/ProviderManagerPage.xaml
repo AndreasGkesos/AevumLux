@@ -108,8 +108,8 @@
                                             <Button
                                                 Grid.Column="2"
                                                 Content="Delete"
-                                                Command="{Binding ElementName=RootPage, Path=ViewModel.DeleteCommand}"
-                                                CommandParameter="{x:Bind}"
+                                                Click="Delete_Click"
+                                                Tag="{x:Bind}"
                                                 VerticalAlignment="Center" />
                                         </Grid>
                                     </Border>

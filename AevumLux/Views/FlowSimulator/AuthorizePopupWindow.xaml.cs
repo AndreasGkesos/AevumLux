@@ -25,6 +25,9 @@ public sealed partial class AuthorizePopupWindow : Window
 
     public Task<Uri> RedirectCaptured => _redirectCaptured.Task;
 
+    /// <summary>Raised when a page loads successfully, as opposed to a redirect straight back.</summary>
+    public event Action? PageShown;
+
     /// <summary>
     /// Resolves with the login page's own POST (method, URL, form body) the moment the user
     /// submits it — separate from <see cref="RedirectCaptured"/>, which only resolves once the
@@ -137,6 +140,13 @@ public sealed partial class AuthorizePopupWindow : Window
                 _redirectCaptured.TrySetException(new AuthorizeRequestRejectedException(statusCode, string.Empty));
                 Close();
             });
+        };
+
+        // A redirect to the redirect URI is cancelled above, so it never counts as a loaded page.
+        Browser.CoreWebView2.NavigationCompleted += (_, args) =>
+        {
+            if (args.IsSuccess)
+                PageShown?.Invoke();
         };
 
         Browser.CoreWebView2.Navigate(authorizeUrl.ToString());

@@ -23,6 +23,7 @@ public sealed class WebView2AuthorizationRedirectHandler : IAuthorizationRedirec
         Uri authorizeUrl,
         string redirectUri,
         Action<HttpRequestDetail>? onLoginSubmitted = null,
+        Action? onPageShown = null,
         CancellationToken cancellationToken = default)
     {
         var tcs = new TaskCompletionSource<Uri>();
@@ -32,6 +33,7 @@ public sealed class WebView2AuthorizationRedirectHandler : IAuthorizationRedirec
             try
             {
                 var popup = new AuthorizePopupWindow(authorizeUrl, redirectUri);
+                popup.PageShown += () => onPageShown?.Invoke();
                 popup.Activate();
                 CloseOnCancel(popup, cancellationToken);
 

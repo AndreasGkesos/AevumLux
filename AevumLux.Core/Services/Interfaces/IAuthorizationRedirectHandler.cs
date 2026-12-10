@@ -16,11 +16,14 @@ public interface IAuthorizationRedirectHandler
     /// If <paramref name="onLoginSubmitted"/> is given, it's invoked as soon as the login page's
     /// own POST (username/password submission) is observed, with the raw method/URL/body of
     /// that request — separate from, and before, the eventual redirect.
+    /// <paramref name="onPageShown"/> is invoked when a page actually loads in the browser; it stays
+    /// uncalled when the server redirects straight back, for example with an existing session.
     /// </summary>
     Task<Uri> CaptureRedirectAsync(
         Uri authorizeUrl,
         string redirectUri,
         Action<HttpRequestDetail>? onLoginSubmitted = null,
+        Action? onPageShown = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

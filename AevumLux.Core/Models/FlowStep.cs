@@ -67,9 +67,12 @@ public sealed class FlowStep
             if (Request is not null || Response is not null || Status is FlowStepStatus.InProgress or FlowStepStatus.Pending)
                 return null;
 
-            return Status == FlowStepStatus.Failed
-                ? "Failed: " + Error?.PlainEnglishExplanation
-                : $"Done inside AevumLux, nothing sent over the network. {ResponseExplanation}".TrimEnd();
+            return Status switch
+            {
+                FlowStepStatus.Failed => "Failed: " + Error?.PlainEnglishExplanation,
+                FlowStepStatus.Skipped => $"Not seen. {ResponseExplanation}".TrimEnd(),
+                _ => $"Done inside AevumLux, nothing sent over the network. {ResponseExplanation}".TrimEnd(),
+            };
         }
     }
 

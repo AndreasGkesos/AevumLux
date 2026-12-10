@@ -154,10 +154,13 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         // login page was shown.
         var loginSubmissionChannel = Channel.CreateBounded<HttpRequestDetail>(1);
 
+        var pageShown = new TaskCompletionSource();
+
         var redirectTask = _redirectHandler.CaptureRedirectAsync(
             authorizeUrl,
             provider.RedirectUri,
             onLoginSubmitted: request => loginSubmissionChannel.Writer.TryWrite(request),
+            onPageShown: () => pageShown.TrySetResult(),
             cancellationToken);
 
         // Give the popup a moment to actually navigate and get a response back — an outright
@@ -203,12 +206,13 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             StepNumber = ++step,
             Title = "Identity provider responds with the login page",
             InYourApp = "Nothing to build: the login page belongs to the identity provider. Don't copy it or put it in an iframe. With an existing session no page appears and the browser comes straight back.",
-            Status = FlowStepStatus.Success,
+            Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
-            CompletedAt = DateTime.UtcNow,
-            Response = new HttpResponseDetail { StatusCode = 200, Body = "(HTML login page — not itself an OAuth response, no fields to break down)" },
-            ResponseExplanation = UnreportedStatusNote + " Instead of an error or a redirect, the server returns an HTML page asking for a username and password. This is the identity provider's own UI — AevumLux does not build or control this page. OAuth itself doesn't define a login endpoint; this response comes from the same /connect/authorize URL step 1 called — this server, like many real ones, uses one endpoint for both showing the login form (GET) and handling its submission (POST, step 3).",
         };
+        yield return loginPageStep;
+
+        await Task.WhenAny(pageShown.Task, redirectTask);
+        CompleteLoginPageStep(loginPageStep, pageShown.Task.IsCompleted);
         yield return loginPageStep;
 
         // Step 3: the user types credentials; the client's popup submits them.
@@ -217,7 +221,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             StepNumber = ++step,
             Title = "User types credentials, client submits them",
             InYourApp = "Nothing to write. Your app never handles the username or password in this flow. If you're adding a password field for it, you're building the password flow instead.",
-            Explanation = "The person signing in types a username and password into the identity provider's login page (shown in the popup) and submits the form. This is a real POST to the same /connect/authorize URL step 1 GET'd. Because the popup is an embedded browser, AevumLux can read what is submitted and shows it here so you can see the request. That is also why real native apps should use the system browser instead (RFC 8252).",
+            Explanation = "The person signing in types a username and password into the identity provider's login page (shown in the popup) and submits the form. The form sends a POST to the provider. Because the popup is an embedded browser, AevumLux can read what is submitted and shows it here so you can see the request. That is also why real native apps should use the system browser instead (RFC 8252).",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
         };
@@ -243,23 +247,11 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             redirectException = ex;
         }
 
-        if (credentialSubmitStep.Request is null && loginSubmissionChannel.Reader.TryRead(out var loginRequest))
+        if (credentialSubmitStep.Request is null && loginSubmittedTask.IsCompletedSuccessfully)
         {
-            credentialSubmitStep.Request = loginRequest;
+            credentialSubmitStep.Request = loginSubmittedTask.Result;
             AnnotateLoginSubmissionParameters(credentialSubmitStep.Request);
         }
-
-        // WebView2's WebResourceRequested event (which captures the login POST's real body)
-        // can, in practice, race with the redirect that follows it closely enough that it's
-        // never observed — the redirect itself is proof a POST happened and succeeded, even
-        // when its exact body wasn't captured. Never leave this step's card blank/unexplained;
-        // fall back to an honest placeholder instead of silently showing nothing.
-        credentialSubmitStep.Request ??= new HttpRequestDetail
-        {
-            Method = "POST",
-            Url = authorizeUrl.ToString(),
-            Body = "(submitted from the login page — not captured; the redirect that followed is what proves this succeeded)",
-        };
 
         if (redirectException is not null || redirectResult is null)
         {
@@ -277,8 +269,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             yield break;
         }
 
-        credentialSubmitStep.Status = FlowStepStatus.Success;
-        credentialSubmitStep.CompletedAt = DateTime.UtcNow;
+        CompleteCredentialStep(credentialSubmitStep, pageShown.Task.IsCompleted);
         yield return credentialSubmitStep;
 
         // Step 4: the IdP validates the credentials and responds with a redirect containing the code.
@@ -557,6 +548,36 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             : algorithm.EndsWith("384") ? SHA384.HashData(bytes)
             : SHA256.HashData(bytes);
         return Convert.ToBase64String(hash, 0, hash.Length / 2).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+
+    private static void CompleteLoginPageStep(FlowStep step, bool pageWasShown)
+    {
+        step.CompletedAt = DateTime.UtcNow;
+        if (!pageWasShown)
+        {
+            step.Status = FlowStepStatus.Skipped;
+            step.ResponseExplanation = "No login page appeared. Usually the provider already had a session in this browser, or it answered with an error straight away (see the redirect below).";
+            return;
+        }
+
+        step.Status = FlowStepStatus.Success;
+        step.Response = new HttpResponseDetail { StatusCode = 200, Body = "(HTML page from the provider — not an OAuth response, so there are no fields to break down)" };
+        step.ResponseExplanation = UnreportedStatusNote + " The provider showed a page of its own for the user to sign in on. AevumLux does not build or control it, and OAuth does not define how it works.";
+    }
+
+    private static void CompleteCredentialStep(FlowStep step, bool pageWasShown)
+    {
+        step.CompletedAt = DateTime.UtcNow;
+        if (step.Request is not null)
+        {
+            step.Status = FlowStepStatus.Success;
+            return;
+        }
+
+        step.Status = FlowStepStatus.Skipped;
+        step.ResponseExplanation = pageWasShown
+            ? "The sign-in form's request wasn't captured. Many providers send it to a different address from the one AevumLux watches."
+            : "No login page appeared, so nothing was typed or sent.";
     }
 
     /// <summary>Adds explanations for the username/password fields captured from a real login-page POST.</summary>
@@ -1146,10 +1167,13 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         // — is caught as step 1's own failure instead of a later step assuming success.
         var loginSubmissionChannel = Channel.CreateBounded<HttpRequestDetail>(1);
 
+        var pageShown = new TaskCompletionSource();
+
         var redirectTask = _redirectHandler.CaptureRedirectAsync(
             authorizeUrl,
             provider.RedirectUri,
             onLoginSubmitted: request => loginSubmissionChannel.Writer.TryWrite(request),
+            onPageShown: () => pageShown.TrySetResult(),
             cancellationToken);
 
         var earlyRejectionCheck = await Task.WhenAny(redirectTask, Task.Delay(TimeSpan.FromSeconds(3), cancellationToken));
@@ -1185,12 +1209,13 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             StepNumber = ++step,
             Title = "Identity provider responds with the login page",
             InYourApp = "Nothing to build: the login page belongs to the identity provider.",
-            Status = FlowStepStatus.Success,
+            Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
-            CompletedAt = DateTime.UtcNow,
-            Response = new HttpResponseDetail { StatusCode = 200, Body = "(HTML login page — not itself an OAuth response, no fields to break down)" },
-            ResponseExplanation = UnreportedStatusNote + " Same as Authorization Code — the server shows a login page and waits for the user to sign in, from this same /connect/authorize URL.",
         };
+        yield return loginPageStep;
+
+        await Task.WhenAny(pageShown.Task, redirectTask);
+        CompleteLoginPageStep(loginPageStep, pageShown.Task.IsCompleted);
         yield return loginPageStep;
 
         // Step 3: the user types credentials; the client's popup submits them.
@@ -1225,19 +1250,11 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             redirectException = ex;
         }
 
-        if (credentialSubmitStep.Request is null && loginSubmissionChannel.Reader.TryRead(out var loginRequest))
+        if (credentialSubmitStep.Request is null && loginSubmittedTask.IsCompletedSuccessfully)
         {
-            credentialSubmitStep.Request = loginRequest;
+            credentialSubmitStep.Request = loginSubmittedTask.Result;
             AnnotateLoginSubmissionParameters(credentialSubmitStep.Request);
         }
-
-        // Fallback if the WebView2 capture is missed — never leave this step's card blank.
-        credentialSubmitStep.Request ??= new HttpRequestDetail
-        {
-            Method = "POST",
-            Url = authorizeUrl.ToString(),
-            Body = "(submitted from the login page — not captured; the redirect that followed is what proves this succeeded)",
-        };
 
         if (redirectException is not null || redirectResult is null)
         {
@@ -1255,8 +1272,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             yield break;
         }
 
-        credentialSubmitStep.Status = FlowStepStatus.Success;
-        credentialSubmitStep.CompletedAt = DateTime.UtcNow;
+        CompleteCredentialStep(credentialSubmitStep, pageShown.Task.IsCompleted);
         yield return credentialSubmitStep;
 
         // Step 4: the IdP validates credentials and redirects with the access token in the fragment.

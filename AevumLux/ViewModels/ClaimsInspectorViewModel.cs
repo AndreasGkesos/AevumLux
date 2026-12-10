@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using AevumLux.Core.Models;
+using AevumLux.Core.Services.Implementations;
 using AevumLux.Core.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -54,9 +55,13 @@ public sealed partial class ClaimsInspectorViewModel : ObservableObject
         Observations.Clear();
         Scopes.Clear();
 
+        var token = RawToken.Trim();
+        var title = "Claims inspection failed";
+        object? result = null;
+
         try
         {
-            var info = _jwtService.Decode(RawToken.Trim());
+            var info = _jwtService.Decode(token);
 
             var rows = info.Payload.Select(kvp => BuildRow(kvp.Key, kvp.Value))
                 .Concat(info.Header.Select(kvp => BuildRow(kvp.Key, kvp.Value)))
@@ -81,10 +86,8 @@ public sealed partial class ClaimsInspectorViewModel : ObservableObject
 
             HasResult = true;
 
-            _sessionHistory.AddEntry(
-                SessionEntryType.ClaimsInspected,
-                $"Claims: {Truncate(RawToken.Trim(), 40)}",
-                JsonSerializer.Serialize(info.Payload));
+            title = $"Claims: {HistoryTitle.ForToken(info)}";
+            result = new { header = info.Header, payload = info.Payload };
 
             _logger.LogInformation(
                 "Claims inspected. TokenType={TokenType} ClaimCount={ClaimCount}",
@@ -101,6 +104,11 @@ public sealed partial class ClaimsInspectorViewModel : ObservableObject
             ErrorMessage = $"Unexpected error: {ex.Message}";
             _logger.LogError(ex, "Claims inspection failed unexpectedly.");
         }
+
+        _sessionHistory.AddEntry(
+            SessionEntryType.ClaimsInspected,
+            title,
+            HistoryPayload.Create(new { token }, result, ErrorMessage));
     }
 
     private bool CanInspect() => !string.IsNullOrWhiteSpace(RawToken);
@@ -183,9 +191,6 @@ public sealed partial class ClaimsInspectorViewModel : ObservableObject
         JsonValueKind.Array => string.Join(", ", el.EnumerateArray().Select(x => x.GetRawText().Trim('"'))),
         _ => el.GetRawText()
     };
-
-    private static string Truncate(string value, int maxLength) =>
-        value.Length <= maxLength ? value : value[..maxLength] + "…";
 
     private static string CategoryTitle(ClaimCategory category) => category switch
     {

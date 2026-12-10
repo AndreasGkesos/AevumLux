@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using AevumLux.Core.Models;
+using AevumLux.Core.Services.Implementations;
 using AevumLux.Core.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -104,6 +105,9 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
         var issuer = ExpectedIssuer.Trim();
         var audience = string.IsNullOrWhiteSpace(ExpectedAudience) ? null : ExpectedAudience.Trim();
 
+        object? outcome = null;
+        var verdict = "Error";
+
         _logger.LogInformation("Token validation started. Issuer={Issuer} Audience={Audience}", issuer, audience);
 
         try
@@ -117,10 +121,8 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
             Summary = result.Summary;
             HasResult = true;
 
-            _sessionHistory.AddEntry(
-                SessionEntryType.TokenValidated,
-                $"Validation: {(result.IsValid ? "Passed" : "Failed")} — {issuer}",
-                JsonSerializer.Serialize(result.Checks));
+            verdict = result.IsValid ? "Passed" : "Failed";
+            outcome = new { valid = result.IsValid, summary = result.Summary, checks = result.Checks };
 
             if (result.IsValid)
             {
@@ -149,6 +151,10 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
         }
         finally
         {
+            _sessionHistory.AddEntry(
+                SessionEntryType.TokenValidated,
+                $"Validation: {verdict} — {issuer}",
+                HistoryPayload.Create(new { token, jwksUri, expectedIssuer = issuer, expectedAudience = audience }, outcome, ErrorMessage));
             IsBusy = false;
         }
     }

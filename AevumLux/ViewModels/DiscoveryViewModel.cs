@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using AevumLux.Core.Models;
+using AevumLux.Core.Services.Implementations;
 using AevumLux.Core.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -82,6 +83,7 @@ public sealed partial class DiscoveryViewModel : ObservableObject
         IsBusy = true;
 
         var issuerUrl = IssuerUrl.Trim();
+        object? result = null;
 
         try
         {
@@ -92,10 +94,7 @@ public sealed partial class DiscoveryViewModel : ObservableObject
             PopulateGroups(doc);
             HasResult = true;
 
-            _sessionHistory.AddEntry(
-                SessionEntryType.DiscoveryFetched,
-                $"Discovery: {issuerUrl}",
-                doc.RawJson);
+            result = HistoryPayload.AsJsonIfPossible(doc.RawJson);
 
             _logger.LogInformation("Discovery document fetched. ProviderUrl={ProviderUrl} Success=true", issuerUrl);
         }
@@ -116,6 +115,10 @@ public sealed partial class DiscoveryViewModel : ObservableObject
         }
         finally
         {
+            _sessionHistory.AddEntry(
+                SessionEntryType.DiscoveryFetched,
+                $"Discovery{(result is null ? " failed" : "")}: {issuerUrl}",
+                HistoryPayload.Create(new { issuerUrl }, result, ErrorMessage));
             IsBusy = false;
         }
     }

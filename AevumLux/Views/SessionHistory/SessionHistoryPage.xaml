@@ -1,33 +1,79 @@
-﻿<Page
+<Page
     x:Class="AevumLux.Views.SessionHistory.SessionHistoryPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:AevumLux.ViewModels">
 
-    <Grid Padding="24">
+    <Grid Padding="24" RowSpacing="16">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,24">
+        <StackPanel Grid.Row="0" Spacing="4">
             <TextBlock Text="Session History" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock
-                Text="Review tokens decoded and flows run during this session."
+                Text="What you've done since the app started. Kept in memory only — cleared when you close the app. Entries include secrets and tokens, so check before sharing."
                 Style="{StaticResource BodyTextBlockStyle}"
                 Opacity="0.6" />
         </StackPanel>
 
-        <StackPanel
-            Grid.Row="1"
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+            <!-- Order after "All" matches the SessionEntryType enum -->
+            <ComboBox
+                MinWidth="200"
+                SelectedIndex="{x:Bind ViewModel.FilterIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="All" />
+                <ComboBoxItem Content="JWT decoded" />
+                <ComboBoxItem Content="Discovery fetched" />
+                <ComboBoxItem Content="Token validated" />
+                <ComboBoxItem Content="Flow run" />
+                <ComboBoxItem Content="Claims inspected" />
+            </ComboBox>
+            <Button Content="Clear history" Command="{x:Bind ViewModel.ClearCommand}" />
+        </StackPanel>
+
+        <TextBlock
+            Grid.Row="2"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
-            Spacing="12">
-            <FontIcon Glyph="&#xE81C;" FontSize="48" Opacity="0.3" />
-            <TextBlock
-                Text="Coming in a future phase."
-                Style="{StaticResource BodyTextBlockStyle}"
-                Opacity="0.5"
-                HorizontalAlignment="Center" />
-        </StackPanel>
+            Opacity="0.5"
+            Text="Nothing here yet. Decode a token, fetch a discovery document or run a flow."
+            Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+        <ScrollViewer Grid.Row="2">
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Items}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HistoryItem">
+                        <Expander
+                            Margin="0,0,0,4"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch">
+                            <Expander.Header>
+                                <StackPanel Orientation="Horizontal" Spacing="12" Padding="0,8">
+                                    <FontIcon Glyph="{x:Bind Glyph}" FontSize="18" />
+                                    <StackPanel>
+                                        <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind Subtitle}" FontSize="12" Opacity="0.6" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Expander.Header>
+                            <StackPanel Spacing="8">
+                                <Button Content="Copy" Tag="{x:Bind Payload}" Click="Copy_Click" HorizontalAlignment="Right" />
+                                <ScrollViewer MaxHeight="360">
+                                    <TextBlock
+                                        Text="{x:Bind Payload}"
+                                        FontFamily="Cascadia Code, Consolas, Courier New"
+                                        FontSize="12"
+                                        TextWrapping="Wrap"
+                                        IsTextSelectionEnabled="True" />
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Expander>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
     </Grid>
 </Page>

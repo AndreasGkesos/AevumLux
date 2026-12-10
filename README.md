@@ -13,7 +13,7 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 | Discovery Explorer | Fetch and browse `.well-known/openid-configuration` in a structured layout | Built |
 | JWT Decoder | Decode any JWT — header, payload, signature — with human-readable field names and expiry status | Built |
 | Token Validator | Validate signature, expiry, issuer and audience against a JWKS with per-check results | Built |
-| Session History | In-session log of all activity, cleared on close | Backend logs everything already; page UI not built yet |
+| Session History | What you typed and what you got back, for debugging; cleared on close | Built — filter, expand, copy and clear; in memory only |
 | App Diagnostics | Global unhandled-exception handling (all three .NET/WinUI hooks) with a friendly crash dialog, plus structured Serilog logging (rolling daily file, 30-day retention, 10MB size cap) with an audit trail for every meaningful user action across every feature | Built |
 | Claims Inspector | Claims grouped by category with plain English descriptions, plus security observations (weak/missing algorithms, missing claims, long-lived tokens) | Built |
 | JWKS Explorer | Visual display of all keys with kid matching against a provided token | Built |
@@ -26,12 +26,24 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 
 ---
 
+## Session History
+
+Session History is a debugging scratchpad: for each action it keeps **what you typed and what came back**, including failed attempts.
+
+| Action | Typed | Got back |
+|---|---|---|
+| JWT decode / Claims inspection | the token | header and payload, or the error |
+| Discovery fetch | issuer URL | the discovery document, or the error |
+| Token validation | token, JWKS URI, expected issuer and audience | the verdict and each check, or the error |
+| Flow run | the fields the flow uses, including client secret, username, password and refresh token | each step's request and response, including issued tokens |
+
+**Nothing is masked.** Entries contain real secrets and tokens, so check before you copy one into a ticket or share your screen. History lives in memory only (up to 200 entries), is never written to disk or to the log files, and is gone when you close the app. JWKS Explorer, Scope Analyser and Token Diff don't record entries.
+
 ## Known limitations
 
 - **The installer's optional install-time choices (Desktop shortcut, and an uninstall-time "also delete my data" option) don't have UI checkboxes yet.** Both exist as MSI properties (`INSTALLDESKTOPSHORTCUT`, `DELETE_USER_DATA`) with sensible defaults — Desktop shortcut on by default, user data preserved by default — but can currently only be overridden via `msiexec` command-line flags, not through the installer's own dialogs.
 - **A device_code verification edge case in the test server can throw instead of failing cleanly.** Submitting an invalid/expired `user_code` to `AevumLux.TestIdentityServer`'s `/connect/verify` endpoint can hit an `ArgumentNullException` inside OpenIddict's own device-flow internals rather than returning a normal failed result. It's caught and handled as a clean failure, but the underlying cause hasn't been tracked down — see the `TODO` comment in `Program.cs`.
 - **No "decode this token" shortcut between pages.** Flow Simulator can't jump a token it just received straight into JWT Decoder or Claims Inspector — every page in the app is currently parameterless and resolved fresh, so there's no cross-page navigation-with-data mechanism yet. Copy/paste works fine in the meantime.
-- **Session History has no UI.** The backend already logs every Decode/Fetch/Validate action in-session, but there's no page to view that history yet.
 
 ---
 

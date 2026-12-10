@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using AevumLux.Core.Models;
+using AevumLux.Core.Services.Implementations;
 using AevumLux.Core.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -54,9 +55,13 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
         HeaderClaims.Clear();
         PayloadClaims.Clear();
 
+        var token = RawToken.Trim();
+        var title = "JWT decode failed";
+        object? result = null;
+
         try
         {
-            var info = _jwtService.Decode(RawToken.Trim());
+            var info = _jwtService.Decode(token);
 
             PopulateClaims(HeaderClaims, info.Header);
             PopulateClaims(PayloadClaims, info.Payload);
@@ -73,10 +78,8 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
             ExpiryStatus = BuildExpiryStatus(info);
             HasResult = true;
 
-            _sessionHistory.AddEntry(
-                SessionEntryType.JwtDecoded,
-                $"JWT: {Truncate(RawToken.Trim(), 40)}",
-                JsonSerializer.Serialize(info.Payload));
+            title = $"JWT: {HistoryTitle.ForToken(info)}";
+            result = new { header = info.Header, payload = info.Payload };
 
             _logger.LogInformation(
                 "JWT decoded. TokenType={TokenType} Issuer={Issuer} Expiry={Expiry} ClaimNames={ClaimNames}",
@@ -95,6 +98,11 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
             ErrorMessage = $"Unexpected error: {ex.Message}";
             _logger.LogError(ex, "JWT decode failed unexpectedly.");
         }
+
+        _sessionHistory.AddEntry(
+            SessionEntryType.JwtDecoded,
+            title,
+            HistoryPayload.Create(new { token }, result, ErrorMessage));
     }
 
     private bool CanDecode() => !string.IsNullOrWhiteSpace(RawToken);
@@ -144,9 +152,6 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
         if (ts.TotalMinutes >= 1) return $"{(int)ts.TotalMinutes}m {ts.Seconds}s";
         return $"{(int)ts.TotalSeconds}s";
     }
-
-    private static string Truncate(string value, int maxLength) =>
-        value.Length <= maxLength ? value : value[..maxLength] + "…";
 
     private static string FriendlyClaimName(string key) => key switch
     {

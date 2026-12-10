@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 using AevumLux.Core.Models;
 using AevumLux.Core.Repositories.Interfaces;
+using AevumLux.Core.Services.Implementations;
 using AevumLux.Core.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -32,6 +33,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     private readonly IFlowSimulatorService _flowSimulatorService;
     private readonly IDiscoveryService _discoveryService;
     private readonly ProviderPicker _providerPicker;
+    private readonly ISessionHistoryService _sessionHistory;
     private readonly IAppSettingsService _appSettings;
     private readonly ITestIdpProcessService _testIdp;
     private readonly ILogger<FlowSimulatorViewModel> _logger;
@@ -137,6 +139,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         IFlowSimulatorService flowSimulatorService,
         IDiscoveryService discoveryService,
         ProviderPicker providerPicker,
+        ISessionHistoryService sessionHistory,
         IAppSettingsService appSettings,
         ITestIdpProcessService testIdp,
         ILogger<FlowSimulatorViewModel> logger)
@@ -144,6 +147,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         _flowSimulatorService = flowSimulatorService;
         _discoveryService = discoveryService;
         _providerPicker = providerPicker;
+        _sessionHistory = sessionHistory;
         _appSettings = appSettings;
         _testIdp = testIdp;
         _logger = logger;
@@ -204,6 +208,12 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         LastRefreshToken = string.Empty;
         Steps.Clear();
         IsBusy = true;
+
+        // Captured up front: the fields stay editable while a browser-based flow is waiting.
+        var flow = SelectedFlow;
+        var issuer = IssuerUrl.Trim();
+        var clientId = ClientId.Trim();
+        var input = CaptureInput();
 
         try
         {
@@ -279,9 +289,64 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         }
         finally
         {
+            RecordRun(flow, issuer, clientId, input);
             IsBusy = false;
             OnPropertyChanged(nameof(ShowEmptyState));
         }
+    }
+
+    /// <summary>What the user typed, limited to the fields the selected flow actually uses.</summary>
+    private object CaptureInput()
+    {
+        var usesRedirect = SelectedFlow is SimulatedFlowType.AuthorizationCodePkce or SimulatedFlowType.Implicit;
+        var usesSecret = SelectedFlow is SimulatedFlowType.ClientCredentials or SimulatedFlowType.RefreshToken
+            or SimulatedFlowType.ResourceOwnerPassword;
+        var usesPassword = SelectedFlow is SimulatedFlowType.ResourceOwnerPassword;
+
+        return new
+        {
+            flow = SelectedFlow.ToString(),
+            issuerUrl = IssuerUrl.Trim(),
+            clientId = ClientId.Trim(),
+            redirectUri = usesRedirect ? RedirectUri.Trim() : null,
+            scope = Scope.Trim(),
+            clientSecret = usesSecret ? ClientSecret.Trim() : null,
+            username = usesPassword ? Username.Trim() : null,
+            password = usesPassword ? Password : null,
+            refreshToken = SelectedFlow is SimulatedFlowType.RefreshToken ? RefreshTokenInput.Trim() : null,
+        };
+    }
+
+    private void RecordRun(SimulatedFlowType flow, string issuer, string clientId, object input)
+    {
+        var outcome = ErrorMessage is not null || Steps.Any(s => s.Status == FlowStepStatus.Failed) ? "failed"
+            : Steps.Count > 0 && Steps.All(s => s.Status == FlowStepStatus.Success) ? "succeeded"
+            : "incomplete";
+
+        var steps = Steps.Select(s => new
+        {
+            step = s.StepNumber,
+            title = s.Title,
+            status = s.Status,
+            request = s.Request is null ? null : new
+            {
+                method = s.Request.Method,
+                url = s.Request.Url,
+                headers = s.Request.Headers.Count > 0 ? s.Request.Headers : null,
+                body = s.Request.Body,
+            },
+            response = s.Response is null ? null : new
+            {
+                statusCode = s.Response.StatusCode,
+                body = HistoryPayload.AsJsonIfPossible(s.Response.Body),
+            },
+            error = s.Error,
+        }).ToList();
+
+        _sessionHistory.AddEntry(
+            SessionEntryType.FlowSimulated,
+            $"{flow} {outcome} — {clientId} @ {issuer}",
+            HistoryPayload.Create(input, steps.Count > 0 ? new { steps } : null, ErrorMessage));
     }
 
     private bool CanRun() =>

@@ -53,8 +53,9 @@ Your data
 Settings and local data live in:
   %LOCALAPPDATA%\AevumLux\
 
-Uninstalling AevumLux leaves this folder alone by default, so your settings
-survive a reinstall or upgrade.
+Uninstalling AevumLux leaves this folder alone, so your settings survive a
+reinstall or upgrade. To remove it, use "Delete my data and close" in the
+app's Settings before uninstalling, or delete the folder by hand.
 
 
 License

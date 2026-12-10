@@ -21,7 +21,7 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 | Providers | Save a provider's issuer, JWKS URI, client ID, redirect URI, scope and extra parameters. Client secrets are never saved |
 | Session History | What you typed and what you got back; cleared on close |
 | Flow Explanations | Reference page per flow: when to use it, what goes in and out, what to watch out for |
-| Settings | Show or hide the explanations (on by default), run the bundled test identity server, open the log folder and set the log level |
+| Settings | Show or hide the explanations (on by default), run the bundled test identity server, open the log folder, set the log level and delete your data |
 
 ### Provider-specific parameters
 
@@ -48,7 +48,7 @@ Session History is a debugging scratchpad: for each action it keeps **what you t
 - **Sign-in happens in an embedded browser.** Some providers restrict that (Google may refuse it), and the system browser is not offered. A real desktop or mobile app should use the system browser.
 - **Microsoft Entra single-page registrations can't be used here.** Entra only redeems their codes from a browser origin. Register the redirect URI as a desktop or web platform to test.
 - **No sign-out flow**, and client authentication is by client secret only (no `private_key_jwt` or mutual TLS).
-- **The installer has no checkboxes yet** for the desktop shortcut or for deleting your data on uninstall. Both exist as MSI properties (`INSTALLDESKTOPSHORTCUT`, `DELETE_USER_DATA`): shortcut on by default, data kept by default.
+- **The installer always adds a desktop shortcut**, including on upgrades, unless installed with `msiexec ... INSTALLDESKTOPSHORTCUT=0`.
 - **Values are copied between pages by hand.** That is deliberate for a debugging tool.
 
 ---
@@ -128,7 +128,7 @@ from the repo root. This publishes both `AevumLux` and `AevumLux.TestIdentitySer
 
 The installer places `AevumLux.exe` and a bundled, pre-published `TestIdp\` folder side by side in `Program Files\AevumLux\` — the same relative layout as a dev build, so the running app finds the test IdP identically either way. It also copies `ReadMe.txt` and `Scenarios.md` alongside the installed exe, since an installed-only user has no repo to read those from.
 
-Run it again after changing app or test-server code to cut a new installer build. `AevumLux/AevumLux.csproj`'s `<Version>` is the single source of truth — bump it before a real release and `build-installer.bat` reads it automatically, passing it into `Product.wxs` as a preprocessor variable, so both the app's assembly version and the MSI's package version always match with no separate edit. Installing a newer version over an older one on the same machine upgrades in place (same install folder, user data untouched); running an older MSI over a newer install is blocked with a clear message instead of silently downgrading.
+Run it again after changing app or test-server code to cut a new installer build. `AevumLux/AevumLux.csproj`'s `<Version>` is the single source of truth — bump it before a real release and `build-installer.bat` reads it automatically, passing it into `Product.wxs` as a preprocessor variable, so both the app's assembly version and the MSI's package version always match with no separate edit. Installing a newer version over an older one on the same machine upgrades in place (same install folder, user data untouched). Uninstalling also leaves your data; **Settings → Delete my data** removes it; running an older MSI over a newer install is blocked with a clear message instead of silently downgrading.
 
 ---
 

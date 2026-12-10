@@ -142,6 +142,23 @@
                         IsTextSelectionEnabled="True" />
                 </StackPanel>
             </Border>
+
+            <Border
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Your data" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock
+                        Text="Saved providers, settings, logs and the sign-in window's cookies are kept on this computer. Uninstalling AevumLux leaves them, so delete them here first if you want them gone."
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Opacity="0.6"
+                        TextWrapping="Wrap" />
+                    <Button Content="Delete my data and close" Click="DeleteData_Click" />
+                </StackPanel>
+            </Border>
         </StackPanel>
         </Grid>
     </Grid>

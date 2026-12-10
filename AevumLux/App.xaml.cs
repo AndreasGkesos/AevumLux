@@ -43,16 +43,20 @@ public partial class App : Application
     /// </summary>
     private static readonly Serilog.ILogger RootLogger = BuildRootLogger();
 
+    /// <summary>Where the app keeps everything it writes: database, settings, logs and browser data.</summary>
+    public static string DataFolder { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AevumLux");
+
     public App()
     {
         InitializeComponent();
 
         // WebView2 stores its browser data next to the exe by default, which a normal user can't
         // write to when installed under Program Files, leaving the sign-in window blank.
-        // The uninstaller's "delete my data" removes this folder along with the rest.
+        // Kept with the rest of the app's data, so "Delete my data" in Settings removes it too.
         Environment.SetEnvironmentVariable(
             "WEBVIEW2_USER_DATA_FOLDER",
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AevumLux", "WebView2"));
+            Path.Combine(DataFolder, "WebView2"));
 
         UnhandledException += OnAppUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
@@ -92,6 +96,33 @@ public partial class App : Application
         _shellWindow = new ShellWindow();
         _shellWindow.Closed += (_, _) => (Services as IDisposable)?.Dispose();
         _shellWindow.Activate();
+    }
+
+    /// <summary>
+    /// Closes the database and the log, then deletes the app's data folder. The services are gone
+    /// afterwards, so the caller must exit the app. Returns false if something stayed locked.
+    /// </summary>
+    public static async Task<bool> DeleteUserDataAsync()
+    {
+        (Services as IDisposable)?.Dispose();
+        (RootLogger as IDisposable)?.Dispose();
+
+        // The sign-in window's browser processes can take a moment to let go of their files.
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            try
+            {
+                if (Directory.Exists(DataFolder))
+                    Directory.Delete(DataFolder, recursive: true);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(500);
+            }
+        }
+
+        return false;
     }
 
     private void OnAppUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
@@ -191,13 +222,10 @@ public partial class App : Application
             builder.AddSerilog(RootLogger, dispose: false);
         });
 
-        var appDataDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "AevumLux");
-        var dbPath = Path.Combine(appDataDir, "aevumlux.db");
+        var dbPath = Path.Combine(DataFolder, "aevumlux.db");
 
         services.AddSingleton(_ => new LiteDbContext(dbPath));
-        services.AddSingleton<IAppSettingsService>(_ => new AppSettingsService(appDataDir));
+        services.AddSingleton<IAppSettingsService>(_ => new AppSettingsService(DataFolder));
         services.AddHttpClient<IDiscoveryService, DiscoveryService>();
         services.AddHttpClient<ITokenActionsService, TokenActionsService>();
         services.AddHttpClient<ITokenValidationService, TokenValidationService>();

@@ -19,16 +19,12 @@
                 Text="Cryptographically validate a token's signature, expiry, issuer and audience against a provider's JWKS."
                 Style="{StaticResource BodyTextBlockStyle}"
                 Opacity="0.6" />
-            <InfoBar
-                IsOpen="True"
-                IsClosable="False"
-                Severity="Informational"
-                Message="Passing doesn't mean the token hasn't been revoked. To check that, use Token Actions → Introspect." />
         </StackPanel>
 
         <!-- Inputs -->
         <Grid Grid.Row="1" Padding="24,16,24,0" RowSpacing="8" ColumnSpacing="8">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -83,6 +79,13 @@
                     PlaceholderText="Expected audience (aud) — optional"
                     Width="240" />
             </StackPanel>
+
+            <InfoBar
+                Grid.Row="3" Grid.ColumnSpan="2"
+                IsOpen="True"
+                IsClosable="False"
+                Severity="Informational"
+                Message="Passing doesn't mean the token hasn't been revoked. To check that, use Token Actions → Introspect." />
         </Grid>
 
         <!-- Main content -->

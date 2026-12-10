@@ -109,8 +109,18 @@ public sealed class TokenValidationService : ITokenValidationService
             else
                 result.Checks.Add(Failed("Audience", audience, $"The token's audience is '{audiences}'.", expectedIssuer: expectedAudience));
         }
+        else
+        {
+            var found = jwt.Audiences.Any() ? $"This token's aud is '{string.Join(", ", jwt.Audiences)}'." : "This token has no aud claim.";
+            result.Checks.Add(new ValidationCheck
+            {
+                Name = "Audience",
+                NotChecked = true,
+                Description = $"Not checked, because no expected audience was entered. {found} An API must reject tokens meant for someone else, so check this in your own code.",
+            });
+        }
 
-        result.IsValid = result.Checks.All(c => c.Passed);
+        result.IsValid = !result.Checks.Any(c => c.Failed);
 
         return result;
     }

@@ -10,9 +10,11 @@ public sealed class TokenValidationResult
     public List<ValidationCheck> Checks { get; set; } = [];
 
     /// <summary>Gets a plain English summary of the overall result.</summary>
-    public string Summary => IsValid
-        ? "Token passed all validation checks."
-        : $"Token failed validation: {string.Join("; ", Checks.Where(c => !c.Passed).Select(c => c.FailureReason))}";
+    public string Summary => !IsValid
+        ? $"Token failed validation: {string.Join("; ", Checks.Where(c => c.Failed).Select(c => c.FailureReason))}"
+        : Checks.Any(c => c.NotChecked)
+            ? $"Passed the checks that ran. Not checked: {string.Join(", ", Checks.Where(c => c.NotChecked).Select(c => c.Name.ToLowerInvariant()))}."
+            : "Token passed all validation checks.";
 }
 
 /// <summary>Represents the result of a single validation step.</summary>
@@ -23,6 +25,12 @@ public sealed class ValidationCheck
 
     /// <summary>Gets or sets whether this individual check passed.</summary>
     public bool Passed { get; set; }
+
+    /// <summary>Gets or sets whether the check was left out, so it neither passed nor failed.</summary>
+    public bool NotChecked { get; set; }
+
+    /// <summary>Gets whether this check ran and did not pass.</summary>
+    public bool Failed => !Passed && !NotChecked;
 
     /// <summary>Gets or sets the plain English description of what was checked.</summary>
     public string Description { get; set; } = string.Empty;

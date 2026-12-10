@@ -197,7 +197,12 @@
                                                         Glyph="&#xE783;"
                                                         FontSize="16"
                                                         Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                                        Visibility="{x:Bind Passed, Converter={StaticResource BoolToInverseVisibilityConverter}}" />
+                                                        Visibility="{x:Bind Failed, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                    <FontIcon
+                                                        Glyph="&#xE7BA;"
+                                                        FontSize="16"
+                                                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                                        Visibility="{x:Bind NotChecked, Converter={StaticResource BoolToVisibilityConverter}}" />
                                                 </Grid>
 
                                                 <StackPanel Grid.Column="1" Spacing="2">
@@ -212,7 +217,7 @@
                                                         Style="{StaticResource CaptionTextBlockStyle}"
                                                         Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                                         TextWrapping="Wrap"
-                                                        Visibility="{x:Bind Passed, Converter={StaticResource BoolToInverseVisibilityConverter}}" />
+                                                        Visibility="{x:Bind Failed, Converter={StaticResource BoolToVisibilityConverter}}" />
                                                 </StackPanel>
                                             </Grid>
                                         </DataTemplate>

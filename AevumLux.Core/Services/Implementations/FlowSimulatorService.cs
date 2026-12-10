@@ -497,7 +497,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 var accessToken = doc.RootElement.TryGetProperty("access_token", out var at) ? at.GetString() : null;
                 var result = await _tokenValidationService.ValidateAsync(idToken, discovery.JwksUri, discovery.Issuer, clientId, cancellationToken);
                 response.StatusCode = 200;
-                problems.AddRange(result.Checks.Where(c => !c.Passed).Select(c => $"{c.Name}: {c.FailureReason}"));
+                problems.AddRange(result.Checks.Where(c => c.Failed).Select(c => $"{c.Name}: {c.FailureReason}"));
 
                 var jwt = new JwtSecurityTokenHandler().ReadJwtToken(idToken);
                 response.Body = JsonSerializer.Serialize(

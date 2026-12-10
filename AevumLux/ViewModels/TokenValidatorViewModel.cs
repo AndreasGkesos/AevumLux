@@ -155,7 +155,7 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
             }
             else
             {
-                var reason = string.Join("; ", result.Checks.Where(c => !c.Passed).Select(c => $"{c.Name}: {c.FailureReason}"));
+                var reason = string.Join("; ", result.Checks.Where(c => c.Failed).Select(c => $"{c.Name}: {c.FailureReason}"));
                 _logger.LogWarning("Token validation failed. Issuer={Issuer} Audience={Audience} Reason={Reason}", issuer, audience, reason);
             }
         }

@@ -20,6 +20,12 @@ public sealed class OidcProvider
     /// <summary>Gets or sets the OAuth 2.0 client ID.</summary>
     public string ClientId { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Whether a confidential client sends its secret in an Authorization: Basic header
+    /// instead of in the request body. Set per run; some providers accept only one of the two.
+    /// </summary>
+    public bool SecretInHeader { get; set; }
+
     /// <summary>Gets or sets the environment label (e.g. Development, Staging, Production).</summary>
     public string Environment { get; set; } = ProviderEnvironment.Development;
 

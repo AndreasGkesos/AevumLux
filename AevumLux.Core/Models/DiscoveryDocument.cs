@@ -72,4 +72,21 @@ public sealed class DiscoveryDocument
     /// <summary>Gets the UTC time this document was fetched.</summary>
     [JsonIgnore]
     public DateTime FetchedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// A warning when the document names a different issuer from the one it was fetched for
+    /// (OpenID Connect Discovery 4.3), or null. A trailing slash or a pasted well-known path is ignored.
+    /// </summary>
+    public string? IssuerMismatch(string requestedUrl)
+    {
+        var requested = requestedUrl.Trim();
+        var wellKnown = requested.IndexOf("/.well-known/", StringComparison.OrdinalIgnoreCase);
+        if (wellKnown >= 0)
+            requested = requested[..wellKnown];
+
+        if (Issuer is null || string.Equals(Issuer.TrimEnd('/'), requested.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        return $"The discovery document names the issuer '{Issuer}', not '{requested}'. A real client should reject this: check you have the right issuer URL.";
+    }
 }

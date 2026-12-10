@@ -33,6 +33,7 @@ public sealed class WebView2AuthorizationRedirectHandler : IAuthorizationRedirec
             {
                 var popup = new AuthorizePopupWindow(authorizeUrl, redirectUri);
                 popup.Activate();
+                CloseOnCancel(popup, cancellationToken);
 
                 if (onLoginSubmitted is not null)
                 {
@@ -88,6 +89,7 @@ public sealed class WebView2AuthorizationRedirectHandler : IAuthorizationRedirec
             {
                 var popup = new InteractivePageWindow(url);
                 popup.Activate();
+                CloseOnCancel(popup, cancellationToken);
                 popup.Closed += (_, _) => tcs.TrySetResult();
             }
             catch (Exception ex)
@@ -99,5 +101,17 @@ public sealed class WebView2AuthorizationRedirectHandler : IAuthorizationRedirec
         cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
 
         return tcs.Task;
+    }
+
+    /// <summary>Cancelling a run must also close the browser window it opened.</summary>
+    private void CloseOnCancel(Microsoft.UI.Xaml.Window popup, CancellationToken cancellationToken)
+    {
+        var closed = false;
+        popup.Closed += (_, _) => closed = true;
+        cancellationToken.Register(() => _dispatcherQueue.TryEnqueue(() =>
+        {
+            if (!closed)
+                popup.Close();
+        }));
     }
 }

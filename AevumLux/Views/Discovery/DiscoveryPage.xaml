@@ -112,6 +112,14 @@
                 </InfoBar.Content>
             </InfoBar>
 
+            <InfoBar
+                IsOpen="{x:Bind ViewModel.WarningMessage, Mode=OneWay, Converter={StaticResource StringToBoolConverter}}"
+                Severity="Warning"
+                IsClosable="False"
+                Title="Issuer mismatch"
+                Message="{x:Bind ViewModel.WarningMessage, Mode=OneWay}"
+                VerticalAlignment="Top" />
+
             <!-- Result: two-panel layout -->
             <Grid
                 ColumnSpacing="16"

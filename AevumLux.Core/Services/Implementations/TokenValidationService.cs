@@ -64,71 +64,87 @@ public sealed class TokenValidationService : ITokenValidationService
         var jwks = await FetchJwksAsync(jwksUri, cancellationToken);
         var signingKeys = jwks.Keys.Select(ToSecurityKey).Where(k => k is not null).Select(k => k!).ToList();
 
-        var validationParameters = new TokenValidationParameters
-        {
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKeys = signingKeys,
-            ValidateIssuer = true,
-            ValidIssuer = expectedIssuer,
-            ValidateAudience = expectedAudience is not null,
-            ValidAudience = expectedAudience,
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromMinutes(2),
-        };
-
+        // Each property is checked on its own, so one failure does not hide the others.
+        JwtSecurityToken jwt;
         try
         {
-            handler.ValidateToken(rawToken, validationParameters, out var validatedToken);
-            var jwt = (JwtSecurityToken)validatedToken;
+            jwt = handler.ReadJwtToken(rawToken);
+        }
+        catch (ArgumentException ex)
+        {
+            result.Checks.Add(Failed("Token Format", "The token is a well-formed JWT.", ex.Message));
+            result.IsValid = false;
+            return result;
+        }
 
-            result.Checks.Add(Passed("Signature", "The token signature matches a key from the provider's JWKS."));
-            result.Checks.Add(Passed("Expiry", "The token has not expired (exp claim)."));
-            result.Checks.Add(Passed("Issuer", "The token issuer matches the expected issuer.", jwt.Issuer, expectedIssuer));
+        result.Checks.Add(CheckSignature(handler, rawToken, jwt, jwks, signingKeys));
 
-            if (expectedAudience is not null)
-                result.Checks.Add(Passed("Audience", "The token audience matches the expected audience.", string.Join(", ", jwt.Audiences), expectedAudience));
+        var skew = TimeSpan.FromMinutes(2);
+        var now = DateTime.UtcNow;
+        const string expiry = "The token has not expired (exp claim).";
+        if (jwt.ValidTo == DateTime.MinValue)
+            result.Checks.Add(Failed("Expiry", expiry, "The token has no exp claim."));
+        else if (jwt.ValidTo + skew < now)
+            result.Checks.Add(Failed("Expiry", expiry, $"The token expired at {jwt.ValidTo:u}."));
+        else
+            result.Checks.Add(Passed("Expiry", expiry));
 
-            result.IsValid = true;
-        }
-        catch (SecurityTokenSignatureKeyNotFoundException ex)
+        if (jwt.ValidFrom != DateTime.MinValue && jwt.ValidFrom - skew > now)
+            result.Checks.Add(Failed("Not Before", "The token is not used before its nbf claim.", $"The token is not valid before {jwt.ValidFrom:u}."));
+
+        const string issuer = "The token issuer matches the expected issuer.";
+        if (string.Equals(jwt.Issuer, expectedIssuer, StringComparison.Ordinal))
+            result.Checks.Add(Passed("Issuer", issuer, jwt.Issuer, expectedIssuer));
+        else
+            result.Checks.Add(Failed("Issuer", issuer, $"The token's issuer is '{jwt.Issuer}'." + TrailingSlashHint(rawToken, expectedIssuer, handler), expectedIssuer: expectedIssuer));
+
+        if (expectedAudience is not null)
         {
-            // A key that is in the JWKS but could not be loaded is a different problem from a
-            // missing one, and sends the user looking in a different place.
-            var kid = handler.ReadJwtToken(rawToken).Header.Kid;
-            var unusable = jwks.Keys.FirstOrDefault(k => k.KeyId == kid && ToSecurityKey(k) is null);
-            var reason = unusable is null
-                ? $"No matching key found for this token's kid. {ex.Message}"
-                : $"The JWKS has a key for this token's kid, but it can't be used here (kty '{unusable.KeyType}', crv '{unusable.Curve ?? "none"}'). Supported: RSA, and EC with P-256, P-384 or P-521.";
-            result.Checks.Add(Failed("Signature", "The token signature matches a key from the provider's JWKS.", reason));
-        }
-        catch (SecurityTokenInvalidSignatureException ex)
-        {
-            result.Checks.Add(Failed("Signature", "The token signature matches a key from the provider's JWKS.", ex.Message));
-        }
-        catch (SecurityTokenExpiredException ex)
-        {
-            result.Checks.Add(Failed("Expiry", "The token has not expired (exp claim).", ex.Message));
-        }
-        catch (SecurityTokenNotYetValidException ex)
-        {
-            result.Checks.Add(Failed("Not Before", "The token is not used before its nbf claim.", ex.Message));
-        }
-        catch (SecurityTokenInvalidIssuerException ex)
-        {
-            result.Checks.Add(Failed("Issuer", "The token issuer matches the expected issuer.", ex.Message + TrailingSlashHint(rawToken, expectedIssuer, handler), expectedIssuer: expectedIssuer));
-        }
-        catch (SecurityTokenInvalidAudienceException ex)
-        {
-            result.Checks.Add(Failed("Audience", "The token audience matches the expected audience.", ex.Message, expectedIssuer: expectedAudience));
-        }
-        catch (SecurityTokenException ex)
-        {
-            result.Checks.Add(Failed("Token Validation", "The token passes all cryptographic and claims checks.", ex.Message));
+            const string audience = "The token audience matches the expected audience.";
+            var audiences = string.Join(", ", jwt.Audiences);
+            if (jwt.Audiences.Contains(expectedAudience))
+                result.Checks.Add(Passed("Audience", audience, audiences, expectedAudience));
+            else
+                result.Checks.Add(Failed("Audience", audience, $"The token's audience is '{audiences}'.", expectedIssuer: expectedAudience));
         }
 
         result.IsValid = result.Checks.All(c => c.Passed);
 
         return result;
+    }
+
+    private ValidationCheck CheckSignature(JwtSecurityTokenHandler handler, string rawToken, JwtSecurityToken jwt, JwksDocument jwks, List<SecurityKey> signingKeys)
+    {
+        const string description = "The token signature matches a key from the provider's JWKS.";
+        var parameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKeys = signingKeys,
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ValidateLifetime = false,
+            RequireExpirationTime = false,
+        };
+
+        try
+        {
+            handler.ValidateToken(rawToken, parameters, out _);
+            return Passed("Signature", description);
+        }
+        catch (SecurityTokenSignatureKeyNotFoundException ex)
+        {
+            // A key that is in the JWKS but could not be loaded is a different problem from a
+            // missing one, and sends the user looking in a different place.
+            var unusable = jwks.Keys.FirstOrDefault(k => k.KeyId == jwt.Header.Kid && ToSecurityKey(k) is null);
+            var reason = unusable is null
+                ? $"No matching key found for this token's kid. {ex.Message}"
+                : $"The JWKS has a key for this token's kid, but it can't be used here (kty '{unusable.KeyType}', crv '{unusable.Curve ?? "none"}'). Supported: RSA, and EC with P-256, P-384 or P-521.";
+            return Failed("Signature", description, reason);
+        }
+        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
+        {
+            return Failed("Signature", description, ex.Message);
+        }
     }
 
     private static SecurityKey? ToSecurityKey(CoreJsonWebKey key)

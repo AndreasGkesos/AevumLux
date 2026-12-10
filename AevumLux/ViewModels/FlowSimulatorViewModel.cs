@@ -50,6 +50,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     private bool _showExplanations;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSecretOptions))]
     private SimulatedFlowType _selectedFlow = SimulatedFlowType.ClientCredentials;
 
     /// <summary>
@@ -206,13 +207,24 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         RunCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(CanRun))]
+    /// <summary>Implicit never has a client secret; every other flow can.</summary>
+    public bool ShowSecretOptions => SelectedFlow != SimulatedFlowType.Implicit;
+
+    [ObservableProperty]
+    private bool _secretInHeader;
+
+    /// <summary>Something wrong that does not stop the run, such as a mismatched issuer.</summary>
+    [ObservableProperty]
+    private string? _warningMessage;
+
+    [RelayCommand(CanExecute = nameof(CanRun), IncludeCancelCommand = true)]
     private async Task RunAsync(CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(IssuerUrl) || string.IsNullOrWhiteSpace(ClientId))
             return;
 
         ErrorMessage = null;
+        WarningMessage = null;
         HasResult = false;
         HasAccessToken = false;
         LastAccessToken = string.Empty;
@@ -240,6 +252,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
                 ClientId = ClientId.Trim(),
                 RedirectUri = RedirectUri.Trim(),
                 Scopes = Scope.Trim(),
+                SecretInHeader = SecretInHeader,
             };
 
             _logger.LogInformation(
@@ -248,6 +261,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
                 runProvider.IssuerUrl);
 
             var discovery = await _discoveryService.FetchDiscoveryDocumentAsync(runProvider.IssuerUrl, cancellationToken);
+            WarningMessage = discovery.IssuerMismatch(runProvider.IssuerUrl);
 
             IAsyncEnumerable<FlowStep> stepStream = SelectedFlow switch
             {
@@ -296,6 +310,10 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
                     TryExtractTokens(step.Response.Body);
             }
         }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            ErrorMessage = "Cancelled.";
+        }
         catch (Exception ex)
         {
             ErrorMessage = $"Unexpected error: {ex.Message}";
@@ -303,6 +321,9 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         }
         finally
         {
+            // Some steps report a closed popup themselves instead of throwing.
+            if (cancellationToken.IsCancellationRequested)
+                ErrorMessage = "Cancelled.";
             RecordRun(flow, issuer, clientId, input);
             IsBusy = false;
             OnPropertyChanged(nameof(ShowEmptyState));
@@ -313,8 +334,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     private object CaptureInput()
     {
         var usesRedirect = SelectedFlow is SimulatedFlowType.AuthorizationCodePkce or SimulatedFlowType.Implicit;
-        var usesSecret = SelectedFlow is SimulatedFlowType.ClientCredentials or SimulatedFlowType.RefreshToken
-            or SimulatedFlowType.ResourceOwnerPassword;
+        var usesSecret = SelectedFlow is not SimulatedFlowType.Implicit;
         var usesPassword = SelectedFlow is SimulatedFlowType.ResourceOwnerPassword;
 
         return new
@@ -325,6 +345,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
             redirectUri = usesRedirect ? RedirectUri.Trim() : null,
             scope = Scope.Trim(),
             clientSecret = usesSecret ? ClientSecret.Trim() : null,
+            secretInHeader = usesSecret && SecretInHeader,
             username = usesPassword ? Username.Trim() : null,
             password = usesPassword ? Password : null,
             refreshToken = SelectedFlow is SimulatedFlowType.RefreshToken ? RefreshTokenInput.Trim() : null,

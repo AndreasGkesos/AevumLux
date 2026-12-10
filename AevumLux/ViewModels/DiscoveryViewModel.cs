@@ -42,6 +42,9 @@ public sealed partial class DiscoveryViewModel : ObservableObject
     private bool _isBusy;
 
     [ObservableProperty]
+    private string? _warningMessage;
+
+    [ObservableProperty]
     private string? _errorMessage;
 
     [ObservableProperty]
@@ -82,6 +85,7 @@ public sealed partial class DiscoveryViewModel : ObservableObject
         RawJson = string.Empty;
         IsBusy = true;
 
+        WarningMessage = null;
         var issuerUrl = IssuerUrl.Trim();
         object? result = null;
 
@@ -89,6 +93,7 @@ public sealed partial class DiscoveryViewModel : ObservableObject
         {
             var doc = await _discoveryService.FetchDiscoveryDocumentAsync(issuerUrl, cancellationToken);
 
+            WarningMessage = doc.IssuerMismatch(issuerUrl);
             RawJson = PrettyPrint(doc.RawJson);
             FetchedAt = $"Fetched {doc.FetchedAt:HH:mm:ss} UTC";
             PopulateGroups(doc);

@@ -117,6 +117,11 @@
                             </TextBox.Header>
                         </TextBox>
 
+                        <CheckBox
+                            Content="Send the client secret in an Authorization header (some providers require this)"
+                            IsChecked="{x:Bind ViewModel.SecretInHeader, Mode=TwoWay}"
+                            Visibility="{x:Bind ViewModel.ShowSecretOptions, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
                         <TextBox
                             Header="Refresh Token"
                             Text="{x:Bind ViewModel.RefreshTokenInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -199,6 +204,12 @@
                             Command="{x:Bind ViewModel.RunCommand}"
                             MinWidth="100"
                             HorizontalAlignment="Left" />
+                        <Button
+                            Content="Cancel"
+                            Command="{x:Bind ViewModel.RunCancelCommand}"
+                            Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                            MinWidth="100"
+                            HorizontalAlignment="Left" />
                     </StackPanel>
                 </Border>
 
@@ -233,6 +244,13 @@
                         <Button Content="Start" Command="{x:Bind ViewModel.StartTestIdpCommand}" />
                     </InfoBar.ActionButton>
                 </InfoBar>
+
+                <InfoBar
+                    IsOpen="{x:Bind ViewModel.WarningMessage, Mode=OneWay, Converter={StaticResource StringToBoolConverter}}"
+                    Severity="Warning"
+                    IsClosable="False"
+                    Title="Issuer mismatch"
+                    Message="{x:Bind ViewModel.WarningMessage, Mode=OneWay}" />
 
                 <!-- Error -->
                 <InfoBar

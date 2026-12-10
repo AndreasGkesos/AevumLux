@@ -54,6 +54,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         ["grant_type_password"] = "Tells the token endpoint this request carries raw resource-owner credentials directly — the defining, deprecated characteristic of this flow.",
         ["code"] = "The one-time authorization code the server issued after the user signed in. Single-use and short-lived — exchanging it a second time will fail.",
         ["code_verifier"] = "The original secret AevumLux generated when the flow started, now revealed for the first time. The server hashes it and checks the result matches the code_challenge sent earlier — proving this exchange request is coming from the same client/session that started the flow, not an attacker who only intercepted the code.",
+        ["authorization_header"] = "Basic plus base64 of client_id:client_secret. The secret goes here instead of in the body; base64 is encoding, not encryption, so it is only safe over HTTPS.",
         ["client_secret"] = "A shared secret only the client and the server know, proving this request really is coming from the application registered with that client_id. Anyone with the secret can authenticate as that client, so it must never be exposed to end users or shipped in client-side code.",
         ["refresh_token"] = "The long-lived credential from a previous Authorization Code run. Typically opaque or encrypted (unlike an access token, it's not meant to be inspected) — pasted in above.",
         ["device_code"] = "A long, unguessable code AevumLux keeps to itself and uses to poll the token endpoint — never shown to the person.",
@@ -325,6 +326,24 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             yield break;
         }
 
+        // RFC 9207: a provider that names itself on the redirect must be the one we sent the user to.
+        var returnedIssuer = queryParams["iss"];
+        if (returnedIssuer is not null && discovery.Issuer is not null && returnedIssuer != discovery.Issuer)
+        {
+            authRedirectStep.Status = FlowStepStatus.Failed;
+            authRedirectStep.CompletedAt = DateTime.UtcNow;
+            authRedirectStep.Error = new FlowError
+            {
+                ErrorCode = "issuer_mismatch",
+                RawResponse = redirectResult.Query,
+                PlainEnglishExplanation = $"The redirect came from '{returnedIssuer}', but this login was sent to '{discovery.Issuer}'.",
+                LikelyCauses = ["A response from a different provider (a mix-up attack)", "A provider that reports its issuer inconsistently"],
+                ActionableFix = "Do not exchange the code or use the token.",
+            };
+            yield return authRedirectStep;
+            yield break;
+        }
+
         if (error is not null)
         {
             authRedirectStep.Status = FlowStepStatus.Failed;
@@ -419,7 +438,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         // shared by flows that don't split request/response into separate steps) — here, only
         // the Request half belongs on this step; the Response is moved to its own step below so
         // the two aren't shown twice.
-        await ExecuteTokenRequestAsync(exchangeRequestStep, discovery.TokenEndpoint!, formValues, cancellationToken, exchangeParameters);
+        await ExecuteTokenRequestAsync(exchangeRequestStep, discovery.TokenEndpoint!, provider, formValues, cancellationToken, exchangeParameters);
         var tokenResponse = exchangeRequestStep.Response;
         var tokenStatus = exchangeRequestStep.Status;
         var tokenError = exchangeRequestStep.Error;
@@ -635,7 +654,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         if (!string.IsNullOrWhiteSpace(provider.Scopes))
             parameters.Add(Explain("scope", provider.Scopes));
 
-        await ExecuteTokenRequestAsync(requestStep, discovery.TokenEndpoint!, formValues, cancellationToken, parameters);
+        await ExecuteTokenRequestAsync(requestStep, discovery.TokenEndpoint!, provider, formValues, cancellationToken, parameters);
         var response = requestStep.Response;
         var status = requestStep.Status;
         var error = requestStep.Error;
@@ -706,6 +725,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         var hasSecret = !string.IsNullOrWhiteSpace(rawClientSecret);
         if (hasSecret)
             deviceFormValues["client_secret"] = rawClientSecret;
+        var deviceAuthorizationHeader = TakeBasicAuthorization(provider, deviceFormValues);
 
         deviceRequestStep.Request = new HttpRequestDetail
         {
@@ -723,6 +743,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             ],
         };
 
+        ShowBasicAuthorization(deviceRequestStep.Request, deviceAuthorizationHeader);
+
         string? deviceCode = null;
         string? userCode = null;
         string? verificationUri = null;
@@ -736,7 +758,10 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         try
         {
             using var content = new FormUrlEncodedContent(deviceFormValues);
-            using var response = await _httpClient.PostAsync(deviceAuthorizationEndpoint, content, cancellationToken);
+            using var message = new HttpRequestMessage(HttpMethod.Post, deviceAuthorizationEndpoint) { Content = content };
+            if (deviceAuthorizationHeader is not null)
+                message.Headers.TryAddWithoutValidation("Authorization", deviceAuthorizationHeader);
+            using var response = await _httpClient.SendAsync(message, cancellationToken);
             var rawBody = await response.Content.ReadAsStringAsync(cancellationToken);
 
             deviceResponse = new HttpResponseDetail
@@ -832,7 +857,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             userCodeStep.Status = FlowStepStatus.Success;
             userCodeStep.ResponseExplanation = "The verification popup was closed. If you signed in with the correct test credentials and typed the right code, the poll below will pick up the approval.";
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             userCodeStep.Status = FlowStepStatus.Failed;
             userCodeStep.Explanation += $" The popup could not be shown: open {verificationUri} yourself and enter the code. Polling continues meanwhile.";
@@ -855,6 +880,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
         if (hasSecret)
             pollFormValues["client_secret"] = rawClientSecret;
+        var pollAuthorizationHeader = TakeBasicAuthorization(provider, pollFormValues);
 
         // A real client polls until the code expires. The simulator stops sooner, because
         // polling only starts once the popup is closed and there is nothing left to wait for.
@@ -894,11 +920,15 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                     ],
                 },
             };
+            ShowBasicAuthorization(pollRequestStep.Request, pollAuthorizationHeader);
             if (isFirst)
                 yield return pollRequestStep;
 
             using var content = new FormUrlEncodedContent(pollFormValues);
-            using var response = await _httpClient.PostAsync(discovery.TokenEndpoint, content, cancellationToken);
+            using var message = new HttpRequestMessage(HttpMethod.Post, discovery.TokenEndpoint) { Content = content };
+            if (pollAuthorizationHeader is not null)
+                message.Headers.TryAddWithoutValidation("Authorization", pollAuthorizationHeader);
+            using var response = await _httpClient.SendAsync(message, cancellationToken);
             var rawBody = await response.Content.ReadAsStringAsync(cancellationToken);
 
             pollRequestStep.Status = FlowStepStatus.Success;
@@ -1040,7 +1070,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         if (!string.IsNullOrWhiteSpace(rawClientSecret))
             parameters.Add(Explain("client_secret", rawClientSecret));
 
-        await ExecuteTokenRequestAsync(requestStep, discovery.TokenEndpoint!, formValues, cancellationToken, parameters);
+        await ExecuteTokenRequestAsync(requestStep, discovery.TokenEndpoint!, provider, formValues, cancellationToken, parameters);
         var response = requestStep.Response;
         var status = requestStep.Status;
         var error = requestStep.Error;
@@ -1292,6 +1322,24 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             yield break;
         }
 
+        // RFC 9207: a provider that names itself on the redirect must be the one we sent the user to.
+        var returnedIssuer = fragmentParams["iss"];
+        if (returnedIssuer is not null && discovery.Issuer is not null && returnedIssuer != discovery.Issuer)
+        {
+            authRedirectStep.Status = FlowStepStatus.Failed;
+            authRedirectStep.CompletedAt = DateTime.UtcNow;
+            authRedirectStep.Error = new FlowError
+            {
+                ErrorCode = "issuer_mismatch",
+                RawResponse = redirectResult.Fragment,
+                PlainEnglishExplanation = $"The redirect came from '{returnedIssuer}', but this login was sent to '{discovery.Issuer}'.",
+                LikelyCauses = ["A response from a different provider (a mix-up attack)", "A provider that reports its issuer inconsistently"],
+                ActionableFix = "Do not exchange the code or use the token.",
+            };
+            yield return authRedirectStep;
+            yield break;
+        }
+
         if (error is not null)
         {
             authRedirectStep.Status = FlowStepStatus.Failed;
@@ -1405,7 +1453,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         if (!string.IsNullOrWhiteSpace(provider.Scopes))
             parameters.Add(Explain("scope", provider.Scopes));
 
-        await ExecuteTokenRequestAsync(requestStep, discovery.TokenEndpoint!, formValues, cancellationToken, parameters);
+        await ExecuteTokenRequestAsync(requestStep, discovery.TokenEndpoint!, provider, formValues, cancellationToken, parameters);
         var response = requestStep.Response;
         var status = requestStep.Status;
         var error = requestStep.Error;
@@ -1449,13 +1497,38 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         return uriBuilder.Uri;
     }
 
+    /// <summary>
+    /// When the provider wants the secret in a header, takes it out of the form and returns the
+    /// header value (RFC 6749 2.3.1); otherwise returns null and leaves the form alone.
+    /// </summary>
+    private static string? TakeBasicAuthorization(OidcProvider provider, Dictionary<string, string> form)
+    {
+        if (!provider.SecretInHeader || !form.Remove("client_secret", out var secret))
+            return null;
+
+        var credentials = $"{Uri.EscapeDataString(provider.ClientId)}:{Uri.EscapeDataString(secret)}";
+        return "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials));
+    }
+
+    private static void ShowBasicAuthorization(HttpRequestDetail request, string? authorization)
+    {
+        if (authorization is null)
+            return;
+
+        request.Headers["Authorization"] = authorization;
+        request.Parameters.RemoveAll(p => p.Name == "client_secret");
+        request.Parameters.Add(Explain("authorization_header", authorization, "Authorization header"));
+    }
+
     private async Task ExecuteTokenRequestAsync(
         FlowStep step,
         string tokenEndpoint,
+        OidcProvider provider,
         Dictionary<string, string> formValues,
         CancellationToken cancellationToken,
         List<ParameterExplanation>? parameters = null)
     {
+        var authorization = TakeBasicAuthorization(provider, formValues);
         step.Request = new HttpRequestDetail
         {
             Method = "POST",
@@ -1464,11 +1537,14 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             Body = string.Join("&", formValues.Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value)}")),
             Parameters = parameters ?? [],
         };
+        ShowBasicAuthorization(step.Request, authorization);
 
         try
         {
             using var content = new FormUrlEncodedContent(formValues);
             using var request = new HttpRequestMessage(HttpMethod.Post, tokenEndpoint) { Content = content };
+            if (authorization is not null)
+                request.Headers.TryAddWithoutValidation("Authorization", authorization);
             using var response = await _httpClient.SendAsync(request, cancellationToken);
 
             var rawBody = await response.Content.ReadAsStringAsync(cancellationToken);

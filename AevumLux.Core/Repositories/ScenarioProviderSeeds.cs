@@ -48,7 +48,7 @@ public static class ScenarioProviderSeeds
             IssuerUrl = IssuerUrl,
             ClientId = "ac-happy-path",
             RedirectUri = "http://localhost:7890/callback",
-            Scopes = "api offline_access",
+            Scopes = "openid api offline_access",
             Source = ProviderSource.Scenario,
         },
         new OidcProvider
@@ -58,7 +58,7 @@ public static class ScenarioProviderSeeds
             IssuerUrl = IssuerUrl,
             ClientId = "ac-confidential",
             RedirectUri = "http://localhost:7890/callback",
-            Scopes = "api offline_access",
+            Scopes = "openid api offline_access",
             Source = ProviderSource.Scenario,
         },
         new OidcProvider

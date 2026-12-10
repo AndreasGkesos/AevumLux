@@ -92,7 +92,7 @@
                                     POST /token
                                     grant_type=authorization_code&amp;code=...&amp;redirect_uri=...&amp;client_id=...&amp;code_verifier=...
                                 </TextBlock>
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" Text="Returns: access_token, token_type, expires_in, refresh_token (if offline_access requested)" TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" Text="Returns: access_token, token_type, expires_in, refresh_token (if offline_access requested), id_token (if openid requested). The app must check the id_token's signature, iss, aud, exp and nonce before trusting it." TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

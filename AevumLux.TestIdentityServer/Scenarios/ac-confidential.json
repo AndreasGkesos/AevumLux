@@ -6,7 +6,7 @@
       "clientId": "ac-confidential",
       "clientSecret": "confidential-secret",
       "displayName": "AC - Confidential Client",
-      "allowedScopes": [ "api", "offline_access" ],
+      "allowedScopes": [ "openid", "api", "offline_access" ],
       "grantTypes": [ "authorization_code", "refresh_token" ],
       "redirectUris": [ "http://localhost:7890/callback" ],
       "isPublicClient": false,

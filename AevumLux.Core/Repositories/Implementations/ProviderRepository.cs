@@ -63,7 +63,11 @@ public sealed class ProviderRepository : IProviderRepository
             var collection = _context.GetCollection<OidcProvider>(CollectionName);
             foreach (var provider in providers)
             {
-                if (collection.FindById(provider.Id) is null)
+                // Scenario providers are not user-editable, so refresh them: a scenario's scopes or
+                // other values can change between versions.
+                if (provider.Source == ProviderSource.Scenario)
+                    collection.Upsert(provider);
+                else if (collection.FindById(provider.Id) is null)
                     collection.Insert(provider);
             }
         });

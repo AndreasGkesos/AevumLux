@@ -1,3 +1,4 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,6 +19,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 {
     private readonly HttpClient _httpClient;
     private readonly IAuthorizationRedirectHandler _redirectHandler;
+    private readonly ITokenValidationService _tokenValidationService;
 
     /// <summary>
     /// Static explanation text for every OAuth 2.0 / OIDC parameter Flow Simulator can show,
@@ -34,6 +36,13 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         ["redirect_uri"] = "Where the server should send the browser back to after the user signs in. Must exactly match what's registered on the server, or the request is rejected before any login page is shown.",
         ["scope"] = "Space-delimited list of permissions being requested. \"offline_access\" is what causes the server to also issue a refresh token alongside the access token.",
         ["scope_granted"] = "The scopes actually granted — may be narrower than what was requested if the server or user restricted it.",
+        ["nonce"] = "A random value for this login. The server copies it into the ID token, and AevumLux checks it matches, so an ID token from another login can't be replayed here. Only sent when the scope includes openid.",
+        ["claim_iss"] = "Who issued the ID token. Must match the issuer in the discovery document exactly.",
+        ["claim_aud"] = "Who the ID token is for. Must be this app's client_id. An access token's audience is the API instead.",
+        ["claim_sub"] = "The identity provider's identifier for the user. Use iss + sub to recognise a returning user, not the name or email.",
+        ["claim_exp"] = "When the ID token expires, in seconds since 1970.",
+        ["claim_nonce"] = "Must equal the nonce AevumLux sent on the authorize request.",
+        ["claim_at_hash"] = "A hash of the access token issued alongside, so the two can't be swapped.",
         ["state"] = "A random value AevumLux generated just for this request. The server is expected to echo it back unchanged; if it doesn't match, that's a sign of a forged/replayed redirect (CSRF), so AevumLux rejects the response.",
         ["state_echoed"] = "Echoed back exactly as AevumLux sent it — checked against the original value to rule out a forged/replayed redirect.",
         ["code_challenge"] = "SHA-256 hash of a secret (code_verifier) AevumLux generated and is keeping to itself. Sent now so the server can later verify the token exchange is coming from this same client.",
@@ -75,8 +84,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
     private static ParameterExplanation Explain(string key, string value, string? displayName = null) =>
         new() { Name = displayName ?? key, Value = value, Explanation = ParameterExplanations.GetValueOrDefault(key, string.Empty) };
 
-    public FlowSimulatorService(HttpClient httpClient, IAuthorizationRedirectHandler redirectHandler)
+    public FlowSimulatorService(HttpClient httpClient, IAuthorizationRedirectHandler redirectHandler, ITokenValidationService tokenValidationService)
     {
+        _tokenValidationService = Guard.AgainstNull(tokenValidationService, nameof(tokenValidationService));
         _httpClient = Guard.AgainstNull(httpClient, nameof(httpClient));
         _redirectHandler = Guard.AgainstNull(redirectHandler, nameof(redirectHandler));
     }
@@ -98,6 +108,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
         var (codeVerifier, codeChallenge) = GeneratePkcePair();
         var state = GenerateRandomUrlSafeString(16);
+        // Asking for openid is what turns an OAuth login into an OpenID Connect one.
+        var wantsIdToken = provider.Scopes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("openid");
+        var nonce = wantsIdToken ? GenerateRandomUrlSafeString(16) : null;
         var step = 0;
 
         // Step 1: client sends the authorize request.
@@ -111,7 +124,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         yield return authorizeRequestStep;
 
-        var authorizeUrl = BuildAuthorizeUrl(discovery.AuthorizationEndpoint!, provider, state, codeChallenge);
+        var authorizeUrl = BuildAuthorizeUrl(discovery.AuthorizationEndpoint!, provider, state, codeChallenge, nonce);
         authorizeRequestStep.Request = new HttpRequestDetail
         {
             Method = "GET",
@@ -125,6 +138,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 Explain("state", state),
                 Explain("code_challenge", codeChallenge),
                 Explain("code_challenge_method", "S256"),
+                .. nonce is null ? Array.Empty<ParameterExplanation>() : [Explain("nonce", nonce)],
             ],
         };
 
@@ -425,6 +439,94 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         AnnotateTokenResponseParameters(tokenResponseStep.Response);
         yield return tokenResponseStep;
+
+        // Step 8: with openid, the client must check the ID token before trusting who signed in.
+        if (nonce is not null && tokenStatus == FlowStepStatus.Success)
+            yield return await ValidateIdTokenAsync(++step, tokenResponse?.Body, discovery, provider.ClientId, nonce, cancellationToken);
+    }
+
+    private async Task<FlowStep> ValidateIdTokenAsync(
+        int stepNumber, string? tokenResponseBody, DiscoveryDocument discovery, string clientId, string nonce, CancellationToken cancellationToken)
+    {
+        var step = new FlowStep
+        {
+            StepNumber = stepNumber,
+            Title = "Client validates the ID token",
+            Explanation = "The ID token says who signed in. Before believing it, AevumLux fetches the provider's public keys and checks the signature, issuer, audience, expiry and nonce (OpenID Connect Core 3.1.3.7).",
+            Status = FlowStepStatus.Failed,
+            StartedAt = DateTime.UtcNow,
+            Request = new HttpRequestDetail { Method = "GET", Url = discovery.JwksUri ?? string.Empty },
+        };
+
+        // The right-hand card only renders when there is a response.
+        var response = new HttpResponseDetail();
+        step.Response = response;
+        var problems = new List<string>();
+
+        try
+        {
+            using var doc = JsonDocument.Parse(tokenResponseBody ?? "{}");
+            var idToken = doc.RootElement.TryGetProperty("id_token", out var id) ? id.GetString() : null;
+            if (string.IsNullOrEmpty(idToken))
+                problems.Add("openid was requested, but the token response has no id_token.");
+            else if (string.IsNullOrWhiteSpace(discovery.JwksUri) || string.IsNullOrWhiteSpace(discovery.Issuer))
+                problems.Add("The discovery document has no jwks_uri or issuer to check against.");
+            else
+            {
+                var accessToken = doc.RootElement.TryGetProperty("access_token", out var at) ? at.GetString() : null;
+                var result = await _tokenValidationService.ValidateAsync(idToken, discovery.JwksUri, discovery.Issuer, clientId, cancellationToken);
+                response.StatusCode = 200;
+                problems.AddRange(result.Checks.Where(c => !c.Passed).Select(c => $"{c.Name}: {c.FailureReason}"));
+
+                var jwt = new JwtSecurityTokenHandler().ReadJwtToken(idToken);
+                response.Body = JsonSerializer.Serialize(
+                    jwt.Payload.ToDictionary(c => c.Key, c => c.Value), new JsonSerializerOptions { WriteIndented = true });
+                foreach (var name in new[] { "iss", "aud", "sub", "exp", "nonce", "at_hash" })
+                {
+                    if (jwt.Payload.TryGetValue(name, out var value))
+                        response.Parameters.Add(Explain("claim_" + name, value?.ToString() ?? string.Empty, name));
+                }
+
+                if (!jwt.Payload.TryGetValue("nonce", out var returnedNonce) || returnedNonce?.ToString() != nonce)
+                    problems.Add("Nonce: the ID token doesn't carry the nonce sent with this login.");
+                if (jwt.Payload.TryGetValue("at_hash", out var atHash) && accessToken is not null && atHash?.ToString() != AccessTokenHash(accessToken, jwt.Header.Alg))
+                    problems.Add("at_hash: the ID token doesn't belong to this access token.");
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or ArgumentException or InvalidOperationException)
+        {
+            problems.Add(ex.Message);
+        }
+
+        step.CompletedAt = DateTime.UtcNow;
+        if (problems.Count == 0)
+        {
+            step.Status = FlowStepStatus.Success;
+            step.ResponseExplanation = "ID token accepted: signature, issuer, audience, expiry and nonce all check out. The claims below are the decoded token, not the key endpoint's reply.";
+        }
+        else
+        {
+            step.Error = new FlowError
+            {
+                ErrorCode = "invalid_id_token",
+                RawResponse = response.Body ?? string.Empty,
+                PlainEnglishExplanation = "The ID token must be rejected. " + string.Join(" ", problems),
+                LikelyCauses = ["Wrong client ID or issuer", "The provider's keys don't match the one that signed the token"],
+                ActionableFix = "Don't treat the user as signed in. Compare the claims with the provider's settings.",
+            };
+        }
+
+        return step;
+    }
+
+    /// <summary>at_hash: the left half of the access token's hash, sized by the ID token's algorithm.</summary>
+    private static string AccessTokenHash(string accessToken, string algorithm)
+    {
+        var bytes = Encoding.ASCII.GetBytes(accessToken);
+        var hash = algorithm.EndsWith("512") ? SHA512.HashData(bytes)
+            : algorithm.EndsWith("384") ? SHA384.HashData(bytes)
+            : SHA256.HashData(bytes);
+        return Convert.ToBase64String(hash, 0, hash.Length / 2).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
     /// <summary>Adds explanations for the username/password fields captured from a real login-page POST.</summary>
@@ -1386,7 +1488,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         }
     }
 
-    private static Uri BuildAuthorizeUrl(string authorizationEndpoint, OidcProvider provider, string state, string codeChallenge)
+    private static Uri BuildAuthorizeUrl(string authorizationEndpoint, OidcProvider provider, string state, string codeChallenge, string? nonce)
     {
         var uriBuilder = new UriBuilder(authorizationEndpoint);
         var query = HttpUtility.ParseQueryString(uriBuilder.Query);
@@ -1397,6 +1499,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         query["state"] = state;
         query["code_challenge"] = codeChallenge;
         query["code_challenge_method"] = "S256";
+        if (nonce is not null)
+            query["nonce"] = nonce;
         uriBuilder.Query = query.ToString();
         return uriBuilder.Uri;
     }

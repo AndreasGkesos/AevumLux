@@ -81,7 +81,7 @@ This test IdP has no real user store or consent screen, but it does show a real 
 | Client ID | `ac-happy-path` |
 | Client Secret | *(none — public client, uses PKCE instead)* |
 | Redirect URI | `http://localhost:7890/callback` |
-| Scope | `api offline_access` |
+| Scope | `openid api offline_access` |
 
 **Login page credentials (shown on the page itself, listed here for reference):**
 | Field | Value |
@@ -121,7 +121,7 @@ This test IdP has no real user store or consent screen, but it does show a real 
 | Client ID | `ac-confidential` |
 | Client Secret | `confidential-secret` |
 | Redirect URI | `http://localhost:7890/callback` |
-| Scope | `api offline_access` |
+| Scope | `openid api offline_access` |
 
 **Login page credentials:** `test-user` / `test-password`.
 

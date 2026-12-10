@@ -105,6 +105,19 @@
                         </TextBox>
 
                         <TextBox
+                            Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=DeviceCode, Converter={StaticResource FlowTypeToVisibilityConverter}}">
+                            <TextBox.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Client Secret" />
+                                    <TextBlock
+                                        Text=" (rarely needed — leave blank unless your provider requires it, as Google does)"
+                                        Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                </StackPanel>
+                            </TextBox.Header>
+                        </TextBox>
+
+                        <TextBox
                             Header="Refresh Token"
                             Text="{x:Bind ViewModel.RefreshTokenInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                             PlaceholderText="Paste a refresh_token from a previous Authorization Code run"
@@ -258,7 +271,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
 
-                                <!-- Left: what AevumLux sent -->
+                                <!-- Left: what AevumLux sent, or did on its own -->
                                 <Border
                                     Grid.Column="0"
                                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -266,7 +279,7 @@
                                     BorderThickness="1"
                                     CornerRadius="8"
                                     Padding="16"
-                                    Visibility="{x:Bind Request, Converter={StaticResource NullToVisibilityConverter}}">
+                                    Visibility="{x:Bind HasClientCard, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel Spacing="8">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <TextBlock Text="{x:Bind StepNumber}" Style="{StaticResource BodyStrongTextBlockStyle}" Opacity="0.5" />
@@ -280,103 +293,124 @@
                                             TextWrapping="Wrap"
                                             Visibility="{Binding ElementName=RootPage, Path=ViewModel.ShowExplanations, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                                        <TextBlock Text="URL" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.5" Margin="0,4,0,0" />
-                                        <Border
-                                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="6"
-                                            Padding="10">
-                                            <TextBlock
-                                                Text="{x:Bind Request.Url}"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                FontFamily="Cascadia Code, Consolas, Courier New"
-                                                TextWrapping="Wrap"
-                                                IsTextSelectionEnabled="True" />
-                                        </Border>
+                                        <StackPanel Visibility="{Binding ElementName=RootPage, Path=ViewModel.ShowExplanations, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <Border
+                                                Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                                CornerRadius="6"
+                                                Padding="10"
+                                                Visibility="{x:Bind ClientGuidance, Converter={StaticResource NullToVisibilityConverter}}">
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock Text="In your app" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{x:Bind ClientGuidance}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
 
-                                        <TextBlock Text="Breakdown" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.5" />
-                                        <Border
-                                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="6"
-                                            Padding="10">
-                                            <StackPanel Spacing="4">
+                                        <TextBlock
+                                            Text="{x:Bind LocalNote}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            TextWrapping="Wrap"
+                                            Visibility="{x:Bind LocalNote, Converter={StaticResource NullToVisibilityConverter}}" />
+
+                                        <StackPanel Spacing="8" Visibility="{x:Bind Request, Converter={StaticResource NullToVisibilityConverter}}">
+                                            <TextBlock Text="URL" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.5" Margin="0,4,0,0" />
+                                            <Border
+                                                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="10">
                                                 <TextBlock
-                                                    Text="{x:Bind Request.Method}"
-                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                    FontFamily="Cascadia Code, Consolas, Courier New"
-                                                    FontWeight="Bold"
-                                                    IsTextSelectionEnabled="True" />
-                                                <TextBlock
-                                                    Text="{x:Bind Request.Body}"
+                                                    Text="{x:Bind Request.Url}"
                                                     Style="{StaticResource CaptionTextBlockStyle}"
                                                     FontFamily="Cascadia Code, Consolas, Courier New"
                                                     TextWrapping="Wrap"
-                                                    Opacity="0.85"
-                                                    IsTextSelectionEnabled="True"
-                                                    Margin="0,4,0,0"
-                                                    Visibility="{x:Bind Request.Body, Converter={StaticResource NullToVisibilityConverter}}" />
-                                            </StackPanel>
-                                        </Border>
+                                                    IsTextSelectionEnabled="True" />
+                                            </Border>
 
-                                        <!-- Per-parameter explanations — explanations-on only -->
-                                        <ItemsControl
-                                            ItemsSource="{x:Bind Request.Parameters}"
-                                            Visibility="{Binding ElementName=RootPage, Path=ViewModel.ShowExplanations, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="models:ParameterExplanation">
-                                                    <Border
-                                                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                                        BorderThickness="1"
-                                                        CornerRadius="6"
-                                                        Padding="10"
-                                                        Margin="0,0,0,6">
-                                                        <StackPanel Spacing="2">
-                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="Breakdown" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.5" />
+                                            <Border
+                                                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="10">
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock
+                                                        Text="{x:Bind Request.Method}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        FontFamily="Cascadia Code, Consolas, Courier New"
+                                                        FontWeight="Bold"
+                                                        IsTextSelectionEnabled="True" />
+                                                    <TextBlock
+                                                        Text="{x:Bind Request.Body}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        FontFamily="Cascadia Code, Consolas, Courier New"
+                                                        TextWrapping="Wrap"
+                                                        Opacity="0.85"
+                                                        IsTextSelectionEnabled="True"
+                                                        Margin="0,4,0,0"
+                                                        Visibility="{x:Bind Request.Body, Converter={StaticResource NullToVisibilityConverter}}" />
+                                                </StackPanel>
+                                            </Border>
+
+                                            <!-- Per-parameter explanations — explanations-on only -->
+                                            <ItemsControl
+                                                ItemsSource="{x:Bind Request.Parameters}"
+                                                Visibility="{Binding ElementName=RootPage, Path=ViewModel.ShowExplanations, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:ParameterExplanation">
+                                                        <Border
+                                                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="6"
+                                                            Padding="10"
+                                                            Margin="0,0,0,6">
+                                                            <StackPanel Spacing="2">
+                                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                    <TextBlock
+                                                                        Text="{x:Bind Name}"
+                                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                                        FontFamily="Cascadia Code, Consolas, Courier New"
+                                                                        FontWeight="Bold" />
+                                                                    <TextBlock
+                                                                        Text="{x:Bind Value}"
+                                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                                        FontFamily="Cascadia Code, Consolas, Courier New"
+                                                                        Opacity="0.75"
+                                                                        TextWrapping="Wrap"
+                                                                        IsTextSelectionEnabled="True" />
+                                                                </StackPanel>
                                                                 <TextBlock
-                                                                    Text="{x:Bind Name}"
+                                                                    Text="{x:Bind Explanation}"
                                                                     Style="{StaticResource CaptionTextBlockStyle}"
-                                                                    FontFamily="Cascadia Code, Consolas, Courier New"
-                                                                    FontWeight="Bold" />
-                                                                <TextBlock
-                                                                    Text="{x:Bind Value}"
-                                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                                    FontFamily="Cascadia Code, Consolas, Courier New"
-                                                                    Opacity="0.75"
-                                                                    TextWrapping="Wrap"
-                                                                    IsTextSelectionEnabled="True" />
+                                                                    Opacity="0.6"
+                                                                    TextWrapping="Wrap" />
                                                             </StackPanel>
-                                                            <TextBlock
-                                                                Text="{x:Bind Explanation}"
-                                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                                Opacity="0.6"
-                                                                TextWrapping="Wrap" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
 
-                                        <TextBlock
-                                            Text="Copy as curl (may contain a real secret — do not share)"
-                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                            Opacity="0.5" />
-                                        <Border
-                                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="6"
-                                            Padding="10">
                                             <TextBlock
-                                                Text="{x:Bind CurlCommand}"
+                                                Text="Copy as curl (may contain a real secret — do not share)"
                                                 Style="{StaticResource CaptionTextBlockStyle}"
-                                                FontFamily="Cascadia Code, Consolas, Courier New"
-                                                TextWrapping="Wrap"
-                                                IsTextSelectionEnabled="True" />
-                                        </Border>
+                                                Opacity="0.5" />
+                                            <Border
+                                                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="10">
+                                                <TextBlock
+                                                    Text="{x:Bind CurlCommand}"
+                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                    FontFamily="Cascadia Code, Consolas, Courier New"
+                                                    TextWrapping="Wrap"
+                                                    IsTextSelectionEnabled="True" />
+                                            </Border>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
 
@@ -431,6 +465,19 @@
                                             Opacity="0.7"
                                             TextWrapping="Wrap"
                                             Visibility="{x:Bind ResponseExplanation, Converter={StaticResource NullToVisibilityConverter}}" />
+
+                                        <StackPanel Visibility="{Binding ElementName=RootPage, Path=ViewModel.ShowExplanations, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <Border
+                                                Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                                CornerRadius="6"
+                                                Padding="10"
+                                                Visibility="{x:Bind ResponseGuidance, Converter={StaticResource NullToVisibilityConverter}}">
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock Text="In your app" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{x:Bind ResponseGuidance}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
 
                                         <TextBlock
                                             Text="{x:Bind Error.PlainEnglishExplanation}"

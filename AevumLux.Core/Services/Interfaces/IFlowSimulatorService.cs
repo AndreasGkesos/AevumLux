@@ -31,6 +31,7 @@ public interface IFlowSimulatorService
     IAsyncEnumerable<FlowStep> SimulateDeviceCodeAsync(
         OidcProvider provider,
         DiscoveryDocument discovery,
+        string rawClientSecret,
         CancellationToken cancellationToken = default);
 
     /// <summary>

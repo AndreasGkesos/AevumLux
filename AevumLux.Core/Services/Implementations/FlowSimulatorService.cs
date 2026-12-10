@@ -118,6 +118,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client calls the authorize endpoint",
+            InYourApp = "Your step 1. Start the login.\nBefore you start: register the app at your provider as a SPA, web or native app (Microsoft Entra needs the SPA platform for CORS).\nYou need: authorization_endpoint (from discovery), client_id, a redirect_uri registered at your provider, and scope: openid to learn who signed in, your API's scope (Auth0 also needs an audience parameter) and offline_access for a refresh token.\nDo: create a random code_verifier (43 to 128 characters), state and, for openid, nonce. Save them. Send the whole browser to the endpoint with client_id, redirect_uri, scope, state, nonce (for openid), response_type=code, code_challenge=BASE64URL(SHA256(code_verifier)) without padding, and code_challenge_method=S256. A maintained library does all of this.\n• SPA: save in sessionStorage, then window.location.assign(url). Library: oidc-client-ts.\n• Server web app: save in the session or an encrypted cookie, then redirect. ASP.NET: AddCookie plus AddOpenIdConnect with ResponseType = \"code\", and SaveTokens = true if you call APIs. Register https://your-app/signin-oidc, its default redirect path.\n• Desktop or mobile: open the system browser, never an embedded one. Libraries: AppAuth, MSAL, Duende OidcClient.",
             Explanation = "AevumLux builds the authorization URL and opens it in a browser popup. A PKCE code_challenge is sent now; only AevumLux holds the matching code_verifier, so a stolen authorization code alone can't be exchanged for a token.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -198,6 +199,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Identity provider responds with the login page",
+            InYourApp = "Nothing to build: the login page belongs to the identity provider. Don't copy it or put it in an iframe. With an existing session no page appears and the browser comes straight back.",
             Status = FlowStepStatus.Success,
             StartedAt = DateTime.UtcNow,
             CompletedAt = DateTime.UtcNow,
@@ -211,6 +213,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "User types credentials, client submits them",
+            InYourApp = "Nothing to write. Your app never handles the username or password in this flow. If you're adding a password field for it, you're building the password flow instead.",
             Explanation = "The person signing in types a username and password into the identity provider's login page (shown in the popup) and submits the form. This is a real POST to the same /connect/authorize URL step 1 GET'd. Because the popup is an embedded browser, AevumLux can read what is submitted and shows it here so you can see the request. That is also why real native apps should use the system browser instead (RFC 8252).",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -285,6 +288,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Identity provider validates and redirects back with a code",
+            InYourApp = "Expect two kinds of redirect to your redirect_uri: one with code and state, and one with error (for example access_denied when the user cancels). Handle both.",
             Explanation = "The server checks the submitted credentials. If they're valid, instead of returning a page it returns an HTTP redirect (302) pointing at the client's redirect_uri, with an authorization code attached to the URL as a query parameter.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -361,6 +365,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client's popup captures the code",
+            InYourApp = "Your step 2. Receive the code.\nDo: read code and state where the browser lands, and stop if state differs from the one you saved. Check state on error redirects too.\n• SPA: a /callback route reads them from the address, then removes them with history.replaceState.\n• Server web app: a callback endpoint receives them. ASP.NET's handler does this for you.\n• Desktop or mobile: receive the redirect on a 127.0.0.1 listener or a custom link scheme. Don't copy this popup.",
             Explanation = "AevumLux's popup window has been watching every navigation since it opened. It recognizes this one as going to the app's own redirect_uri, stops the browser from actually trying to load it (nothing is really listening there), and reads the code and state values straight out of the URL. This is entirely local — no network call.",
             Status = FlowStepStatus.Success,
             StartedAt = DateTime.UtcNow,
@@ -374,6 +379,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client calls the token endpoint",
+            InYourApp = "Your step 3. Exchange the code for tokens.\nYou need: token_endpoint, the code, your saved code_verifier, client_id and the same redirect_uri.\nDo: POST them as a form (application/x-www-form-urlencoded) with grant_type=authorization_code. The code works once.\n• SPA: use fetch, with no client secret. The provider must allow your origin (CORS).\n• Server web app: call from the backend and add the client secret, in the body or a Basic header, as your provider expects.\n• Desktop or mobile: call it directly, with no client secret. Google is an exception: send the secret it issues, but don't treat it as secret.",
             Explanation = "AevumLux sends the authorization code plus the original code_verifier directly to the token endpoint — server-to-server this time, not through the browser.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -427,6 +433,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Identity provider validates and issues tokens",
+            InYourApp = "You get: access_token, and depending on scope id_token and refresh_token.\nDo: send the access token to your API as 'Authorization: Bearer <token>'. Don't build app logic on its contents: it is meant for the API.\n• SPA: keep tokens in memory or let a backend hold them. oidc-client-ts uses sessionStorage unless you set userStore to a WebStorageStateStore over InMemoryWebStorage (a page reload then signs in again).\n• Server web app: keep them on the server and give the browser only your own session cookie. ASP.NET's SaveTokens puts them in that encrypted cookie; set a SessionStore to keep them on the server.\n• Desktop or mobile: keep the refresh token in the operating system's secure storage.",
             Explanation = "The server recomputes the code_challenge from the code_verifier AevumLux just sent and checks it matches what step 1 sent originally — proving this exchange is coming from the same client/session that started the flow. If it matches, it issues an access token (and, since offline_access was requested, a refresh token).",
             Status = tokenStatus,
             StartedAt = tokenCompletedAt ?? DateTime.UtcNow,
@@ -452,6 +459,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = stepNumber,
             Title = "Client validates the ID token",
+            InYourApp = "Your step 4. Find out who signed in.\nYou need: id_token, jwks_uri, your issuer, your client_id and the saved nonce.\nDo: check the signature with the provider's keys, that iss, aud and nonce match, and that exp is in the future. Let a library do it. Then recognise the user by iss + sub and start your own session.",
             Explanation = "The ID token says who signed in. Before believing it, AevumLux fetches the provider's public keys and checks the signature, issuer, audience, expiry and nonce (OpenID Connect Core 3.1.3.7).",
             Status = FlowStepStatus.Failed,
             StartedAt = DateTime.UtcNow,
@@ -598,6 +606,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = 1,
             Title = "Client calls the token endpoint",
+            InYourApp = "Your step 1. Ask for a token as the application. There is no user.\nYou need: token_endpoint (from discovery), client_id, client_secret and the scope for the API. Some providers also need an audience (Auth0) or a scope ending in /.default (Microsoft Entra).\nDo: POST a form with grant_type=client_credentials from your server, with the secret in the body or a Basic header, as your provider expects. Load the secret from configuration or a secret store, never from source code.\nNever do this from a SPA, desktop or mobile app: anyone could read the secret.",
             Explanation = "AevumLux authenticates as itself, using its own client ID and secret, directly against the token endpoint. There's no user and no browser involved.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -639,6 +648,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = 2,
             Title = "Identity provider validates and issues tokens",
+            InYourApp = "Your step 2. Use the token.\nYou get: access_token and expires_in. Normally no refresh_token and no id_token.\nDo: send it to the API as 'Authorization: Bearer <token>'. Cache it and reuse it until shortly before it expires, then repeat your step 1.",
             Explanation = "The server checks the client_id/client_secret pair against what's registered. If they match, it issues an access token directly — there's no separate authorization step, because there's no user to authorize anything on behalf of.",
             Status = status,
             StartedAt = completedAt ?? DateTime.UtcNow,
@@ -655,6 +665,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
     public async IAsyncEnumerable<FlowStep> SimulateDeviceCodeAsync(
         OidcProvider provider,
         DiscoveryDocument discovery,
+        string rawClientSecret,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         Guard.AgainstNull(provider, nameof(provider));
@@ -674,6 +685,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client calls the device authorization endpoint",
+            InYourApp = "Your step 1. Ask for a code pair.\nYou need: device_authorization_endpoint (from discovery), client_id and scope. Device flow usually has to be enabled for the client at your provider.\nDo: POST client_id and scope as a form. Most device clients are public; a confidential one adds client_secret here and when polling.",
             Explanation = "AevumLux (standing in for a device with no easy way to type a password — a CLI, a TV, a set-top box) asks the server for a device_code and a short user_code, without any user interaction yet.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -687,6 +699,11 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         if (!string.IsNullOrWhiteSpace(provider.Scopes))
             deviceFormValues["scope"] = provider.Scopes;
 
+        // Only a confidential client has a secret; it then authenticates here and on every poll.
+        var hasSecret = !string.IsNullOrWhiteSpace(rawClientSecret);
+        if (hasSecret)
+            deviceFormValues["client_secret"] = rawClientSecret;
+
         deviceRequestStep.Request = new HttpRequestDetail
         {
             Method = "POST",
@@ -696,6 +713,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             Parameters =
             [
                 Explain("client_id", provider.ClientId),
+                .. hasSecret ? [Explain("client_secret", rawClientSecret)] : Array.Empty<ParameterExplanation>(),
                 .. string.IsNullOrWhiteSpace(provider.Scopes)
                     ? Array.Empty<ParameterExplanation>()
                     : [Explain("scope", provider.Scopes)],
@@ -777,6 +795,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Identity provider issues the device and user codes",
+            InYourApp = "You get: device_code, user_code, verification_uri, expires_in and sometimes interval.\nDo: keep device_code to yourself.",
             Explanation = deviceStatus == FlowStepStatus.Success
                 ? $"The server returns a device_code (kept secret, used by AevumLux to poll) and a user_code (shown to the person, who enters it at {verificationUri})."
                 : "The device authorization request failed.",
@@ -796,6 +815,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client opens the verification page for the user",
+            InYourApp = "Your step 2. Tell the person where to go.\nDo: show verification_uri and user_code, in the terminal or on the screen. If the provider returns verification_uri_complete, you can show it as a QR code. The login page itself is the provider's: nothing to build.",
             Explanation = $"In a real flow, the person would visit the verification URL on a genuinely separate device with a browser (their phone, a nearby PC) — the device asking for approval (a TV, a CLI) typically has no keyboard to type a code into. This simulation doesn't involve a second physical device: AevumLux is standing in for both, and opens the verification page itself in a popup right now. Sign in there with this scenario's test credentials, and when it asks for a code, type in this one: {userCode}",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -830,6 +850,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             ["client_id"] = provider.ClientId,
         };
 
+        if (hasSecret)
+            pollFormValues["client_secret"] = rawClientSecret;
+
         // A real client polls until the code expires. The simulator stops sooner, because
         // polling only starts once the popup is closed and there is nothing left to wait for.
         const int maxAttempts = 12;
@@ -844,13 +867,12 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             await Task.Delay(pollInterval, cancellationToken);
 
             var isFirst = attempt == 1;
-            if (attempt == 2)
-                pendingStepNumber = ++step;
 
             var pollRequestStep = new FlowStep
             {
                 StepNumber = isFirst ? ++step : pendingStepNumber,
                 Title = $"Client polls the token endpoint (attempt {attempt}/{maxAttempts})",
+                InYourApp = "Your step 3. Poll while the person signs in.\nYou need: token_endpoint, device_code and client_id. Confidential clients also authenticate here, and Google requires the client_secret it issues.\nDo: POST grant_type=urn:ietf:params:oauth:grant-type:device_code every interval seconds (5 if none is given). authorization_pending: keep waiting. slow_down: add 5 seconds. access_denied, expired_token or any other error: stop.",
                 Explanation = $"While waiting for the user to approve, AevumLux polls the token endpoint with the device_code every {pollInterval.TotalSeconds:0} seconds (the server's interval, or 5 if it gives none, plus 5 each time it answers slow_down).",
                 Status = FlowStepStatus.InProgress,
                 StartedAt = DateTime.UtcNow,
@@ -865,6 +887,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                         Explain("grant_type_device_code", "urn:ietf:params:oauth:grant-type:device_code", "grant_type"),
                         Explain("device_code", deviceCode ?? string.Empty),
                         Explain("client_id", provider.ClientId),
+                        .. hasSecret ? [Explain("client_secret", rawClientSecret)] : Array.Empty<ParameterExplanation>(),
                     ],
                 },
             };
@@ -894,6 +917,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 {
                     StepNumber = ++step,
                     Title = "Identity provider confirms approval and issues tokens",
+                    InYourApp = "Your step 4. Use the tokens.\nDo: stop polling and store them in the operating system's secure storage. Send the access token to your API as 'Authorization: Bearer <token>'.\nIf you got an id_token, check its signature, iss, aud and exp (this flow has no nonce), then recognise the user by iss + sub.",
                     Explanation = $"Approved after {attempt} poll(s). The server returned a valid token response.",
                     Status = FlowStepStatus.Success,
                     StartedAt = DateTime.UtcNow,
@@ -912,6 +936,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
             if (!isFirst && stillPending)
             {
+                if (pendingStepNumber == 0)
+                    pendingStepNumber = ++step;
+
                 yield return new FlowStep
                 {
                     StepNumber = pendingStepNumber,
@@ -931,6 +958,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             {
                 StepNumber = ++step,
                 Title = stillPending ? "Identity provider reports approval still pending" : "Identity provider rejects the poll",
+                InYourApp = stillPending ? null : "Stop polling on access_denied, expired_token or any other error, and tell the person.",
                 Status = stillPending ? FlowStepStatus.Success : FlowStepStatus.Failed,
                 StartedAt = DateTime.UtcNow,
                 CompletedAt = DateTime.UtcNow,
@@ -948,6 +976,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Polling gave up",
+            InYourApp = "Stop polling when expires_in has passed. Tell the person the code expired and offer to start again at your step 1.",
             Status = FlowStepStatus.Failed,
             StartedAt = DateTime.UtcNow,
             CompletedAt = DateTime.UtcNow,
@@ -982,6 +1011,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = 1,
             Title = "Client calls the token endpoint",
+            InYourApp = "Your step 1. Renew without asking the user.\nYou need: token_endpoint, the refresh_token (from a login that asked for offline_access), client_id, and client_secret for a confidential client (also for Google desktop clients).\nDo: POST grant_type=refresh_token shortly before the access token expires, or when your API answers 401. Run one refresh at a time: reusing an old refresh token can sign the user out.",
             Explanation = "AevumLux exchanges its refresh token for a new access token (and often a new refresh token) without involving the user or the browser again. This is how a long-lived session stays alive past the access token's short expiry.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -1023,6 +1053,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = 2,
             Title = "Identity provider validates and issues new tokens",
+            InYourApp = "Your step 2. Replace what you stored.\nDo: save the new access_token, and the new refresh_token if one is returned, over the old ones. On invalid_grant, send the user to sign in again.",
             Explanation = "The server checks that the refresh token is still valid and hasn't already been used (refresh tokens are typically single-use — using one invalidates it, and the response includes a new one to use next time). If valid, it issues a fresh access token.",
             Status = status,
             StartedAt = completedAt ?? DateTime.UtcNow,
@@ -1055,6 +1086,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client calls the authorize endpoint",
+            InYourApp = "Don't build this. It is here to help you recognise and debug an old app; use Authorization Code + PKCE for new work.\nWhat the old app does: sends the browser to authorization_endpoint with response_type=token, client_id, redirect_uri, scope and state. There is no code_challenge.",
             Explanation = "AevumLux opens the authorization endpoint with response_type=token in a browser popup. Instead of getting back a short-lived code to exchange, the server will put the access token directly in the redirect URL's fragment.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -1119,6 +1151,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Identity provider responds with the login page",
+            InYourApp = "Nothing to build: the login page belongs to the identity provider.",
             Status = FlowStepStatus.Success,
             StartedAt = DateTime.UtcNow,
             CompletedAt = DateTime.UtcNow,
@@ -1132,6 +1165,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "User types credentials, client submits them",
+            InYourApp = "Nothing to write: the app never handles the password.",
             Explanation = "The person signing in types a username and password into the identity provider's login page and submits the form — a real POST, captured as it happens.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -1206,6 +1240,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Identity provider validates and redirects with the token",
+            InYourApp = "The token comes back in the address after '#', where browser history and page scripts can reach it.",
             Explanation = "The server checks the credentials. If valid, it redirects back with the access token attached directly to the URL fragment — no code, no separate exchange step.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -1281,6 +1316,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client's popup captures the token",
+            InYourApp = "What the old app does: reads access_token from the address fragment and checks state.\nTo migrate: request response_type=code with PKCE, and exchange the code, with your code_verifier, at token_endpoint.",
             Explanation = "AevumLux's popup recognizes the navigation to its own redirect_uri, stops the browser from loading it, and reads the access token straight out of the URL fragment. Entirely local — no network call, and no separate exchange step exists in this flow.",
             Status = FlowStepStatus.Success,
             StartedAt = DateTime.UtcNow,
@@ -1309,11 +1345,12 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = 1,
             Title = "Client calls the token endpoint with raw credentials",
+            InYourApp = "Don't build this. It is here to help you recognise and debug an old app; use Authorization Code + PKCE for new work.\nWhat the old app does: collects the username and password in its own form and POSTs them with grant_type=password, client_id and scope.",
             Explanation = "AevumLux collects the user's username and password itself — in its own UI, not the identity provider's — and posts them directly to the token endpoint.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
             DeprecationWarning =
-                "DEPRECATED — dropped in OAuth 2.1. Look at the request body below: it contains the raw " +
+                "DEPRECATED — dropped in OAuth 2.1. Look at the request body: it contains the raw " +
                 "'username' and 'password' fields. This app (not the identity provider) is the thing that saw " +
                 "the user's actual password, which defeats the entire point of delegated authorization — the " +
                 "IdP exists so client apps never need to touch credentials. Concretely, this breaks multi-factor " +
@@ -1364,8 +1401,11 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
         var responseStep = new FlowStep
         {
+            // Shown here because the warning renders on the response card, which the request step lacks.
+            DeprecationWarning = requestStep.DeprecationWarning,
             StepNumber = 2,
             Title = "Identity provider validates the credentials and issues tokens",
+            InYourApp = "To migrate: remove your password form and send users to the provider's login with Authorization Code + PKCE. Multi-factor and single sign-on then work.",
             Explanation = "The server checks the username/password directly (no separate login page was ever shown) and, if valid, issues an access token — same trust boundary violation either way: the IdP has to just take AevumLux's word for what the user actually typed.",
             Status = status,
             StartedAt = completedAt ?? DateTime.UtcNow,

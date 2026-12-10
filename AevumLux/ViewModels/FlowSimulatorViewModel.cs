@@ -258,7 +258,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
                 SimulatedFlowType.RefreshToken =>
                     _flowSimulatorService.SimulateRefreshTokenAsync(runProvider, discovery, RefreshTokenInput.Trim(), ClientSecret.Trim(), cancellationToken),
                 SimulatedFlowType.DeviceCode =>
-                    _flowSimulatorService.SimulateDeviceCodeAsync(runProvider, discovery, cancellationToken),
+                    _flowSimulatorService.SimulateDeviceCodeAsync(runProvider, discovery, ClientSecret.Trim(), cancellationToken),
                 SimulatedFlowType.Implicit =>
                     _flowSimulatorService.SimulateImplicitAsync(runProvider, discovery, cancellationToken),
                 SimulatedFlowType.ResourceOwnerPassword =>

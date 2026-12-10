@@ -12,6 +12,18 @@ public sealed class FlowStep
     /// <summary>Gets or sets the plain English explanation of what this step does and why.</summary>
     public string Explanation { get; set; } = string.Empty;
 
+    /// <summary>
+    /// What the developer's own app has to do at this step, as opposed to <see cref="Explanation"/>,
+    /// which describes what the simulator does.
+    /// </summary>
+    public string? InYourApp { get; set; }
+
+    /// <summary><see cref="InYourApp"/> when it belongs on the client card.</summary>
+    public string? ClientGuidance => HasClientCard ? InYourApp : null;
+
+    /// <summary><see cref="InYourApp"/> for a step that only has a response card.</summary>
+    public string? ResponseGuidance => HasClientCard ? null : InYourApp;
+
     /// <summary>Gets or sets the current execution status of this step.</summary>
     public FlowStepStatus Status { get; set; } = FlowStepStatus.Pending;
 
@@ -40,6 +52,26 @@ public sealed class FlowStep
 
     /// <summary>Gets or sets the UTC time this step completed.</summary>
     public DateTime? CompletedAt { get; set; }
+
+    /// <summary>
+    /// Whether the client side of the timeline has anything to show: a request it sent, or an
+    /// action it took on its own (no request and no response), which would otherwise be invisible.
+    /// </summary>
+    public bool HasClientCard => Request is not null || Response is null;
+
+    /// <summary>The outcome of a step that happens inside the client, with nothing sent or received.</summary>
+    public string? LocalNote
+    {
+        get
+        {
+            if (Request is not null || Response is not null || Status is FlowStepStatus.InProgress or FlowStepStatus.Pending)
+                return null;
+
+            return Status == FlowStepStatus.Failed
+                ? "Failed: " + Error?.PlainEnglishExplanation
+                : $"Done inside AevumLux, nothing sent over the network. {ResponseExplanation}".TrimEnd();
+        }
+    }
 
     /// <summary>
     /// The equivalent curl command for this step's request, for copy-pasting outside the app.

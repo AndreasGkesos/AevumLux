@@ -196,28 +196,15 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
         return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", DefaultTestUsername, DefaultTestPassword, requireUserCode: true), "text/html");
 
     // Signed in AND a user_code is present — ask OpenIddict itself whether that code matches
-    // a real pending device authorization. AuthenticateAsync only succeeds for a genuine one.
-    //
-    // TODO: for an unknown/expired user_code, this call throws ArgumentNullException from deep
-    // inside OpenIddict's own pipeline (OpenIddictServerHandlers.RedeemTokenEntry.HandleAsync,
-    // via ClaimsPrincipal.GetTokenId on a null principal) instead of returning a failed
-    // AuthenticateResult the way a valid-but-unauthenticated call normally would. The try/catch
-    // below papers over it with the same "try again" UX a clean failure would produce, but the
-    // root cause is still open — worth investigating directly against OpenIddict's source
-    // (OpenIddict.Server.OpenIddictServerHandlers.Device.cs / the ValidateVerificationAuthentication
-    // + RedeemTokenEntry handlers) rather than guessing further from the outside.
-    AuthenticateResult deviceAuthentication;
-    try
-    {
-        deviceAuthentication = await httpContext.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
-    }
-    catch (ArgumentNullException)
-    {
-        deviceAuthentication = AuthenticateResult.Fail("Invalid or expired user_code.");
-    }
+    // a real pending device authorization. For an unknown or expired code AuthenticateAsync
+    // still "succeeds", with an empty principal, so Succeeded alone proves nothing: only a
+    // genuine code carries the client_id of the device that requested it. Signing in without
+    // that check throws ArgumentNullException while OpenIddict tries to redeem the code.
+    var deviceAuthentication = await httpContext.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
 
-    if (!deviceAuthentication.Succeeded)
-        return Results.Content(LoginPage.Render("", DefaultTestUsername, DefaultTestPassword, invalidAttempt: true, requireUserCode: true), "text/html");
+    if (string.IsNullOrEmpty(deviceAuthentication.Principal?.GetClaim(Claims.ClientId)))
+        // 400, not 200: InteractivePageWindow treats a 200 here as "approved" and closes the popup.
+        return Results.Content(LoginPage.Render("", DefaultTestUsername, DefaultTestPassword, invalidAttempt: true, requireUserCode: true), "text/html", statusCode: StatusCodes.Status400BadRequest);
 
     var identity = new ClaimsIdentity(
         authenticationType: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,

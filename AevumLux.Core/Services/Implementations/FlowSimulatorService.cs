@@ -134,7 +134,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         authorizeRequestStep.Request = new HttpRequestDetail
         {
             Method = "GET",
-            Url = authorizeUrl.ToString(),
+            Url = authorizeUrl.AbsoluteUri,
             Parameters =
             [
                 Explain("response_type_code", "code", "response_type"),
@@ -1200,7 +1200,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         authorizeRequestStep.Request = new HttpRequestDetail
         {
             Method = "GET",
-            Url = authorizeUrl.ToString(),
+            Url = authorizeUrl.AbsoluteUri,
             Parameters =
             [
                 Explain("response_type_token", "token", "response_type"),

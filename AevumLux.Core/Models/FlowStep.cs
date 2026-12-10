@@ -82,17 +82,24 @@ public sealed class FlowStep
     /// </summary>
     public string? CurlCommand => Request is null ? null : BuildCurlCommand(Request);
 
+    /// <summary>
+    /// One line, double quotes and curl.exe, so it runs in PowerShell, cmd and Git Bash alike. (In
+    /// PowerShell plain "curl" is another command.) Characters a shell would act on inside the
+    /// quotes are percent-encoded, which means the same in a URL or a form body.
+    /// </summary>
     private static string BuildCurlCommand(HttpRequestDetail request)
     {
-        var parts = new List<string> { "curl", "-X", request.Method, $"\"{request.Url}\"" };
+        static string Safe(string value) => value.Replace("\"", "%22").Replace("$", "%24").Replace("`", "%60");
+
+        var parts = new List<string> { "curl.exe", "-X", request.Method, $"\"{Safe(request.Url)}\"" };
 
         foreach (var header in request.Headers)
             parts.Add($"-H \"{header.Key}: {header.Value}\"");
 
         if (!string.IsNullOrEmpty(request.Body) && request.Method == "POST")
-            parts.Add($"-d '{request.Body}'");
+            parts.Add($"-d \"{Safe(request.Body)}\"");
 
-        return string.Join(" \\\n  ", parts);
+        return string.Join(" ", parts);
     }
 }
 

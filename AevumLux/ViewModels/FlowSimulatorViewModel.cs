@@ -428,7 +428,8 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     private void RecordRun(SimulatedFlowType flow, string issuer, string clientId, object input)
     {
         var outcome = ErrorMessage is not null || Steps.Any(s => s.Status == FlowStepStatus.Failed) ? "failed"
-            : Steps.Count > 0 && Steps.All(s => s.Status == FlowStepStatus.Success) ? "succeeded"
+            // Skipped is a browser step that wasn't seen, for example when already signed in.
+            : Steps.Count > 0 && Steps.All(s => s.Status is FlowStepStatus.Success or FlowStepStatus.Skipped) ? "succeeded"
             : "incomplete";
 
         var steps = Steps.Select(s => new

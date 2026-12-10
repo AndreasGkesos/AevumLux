@@ -70,7 +70,7 @@ builder.Services.AddOpenIddict()
         // Server-wide default (15 minutes) — individual clients can override this on their own
         // issued tokens via ClaimsIdentity.SetAccessTokenLifetime at sign-in time (see
         // ApplyAccessTokenLifetimeOverride below), which is what lets cc-expired-tokens get a
-        // 5-second lifetime while every other client on this same running server keeps the
+        // 1-second lifetime while every other client on this same running server keeps the
         // normal one.
         options.SetAccessTokenLifetime(TimeSpan.FromMinutes(15));
 
@@ -315,7 +315,7 @@ app.Run();
 
 /// <summary>
 /// Overrides the access token lifetime for a specific client's issued tokens, when that
-/// client's scenario set one (e.g. cc-expired-tokens' 5 seconds), independent of every other
+/// client's scenario set one (e.g. cc-expired-tokens' 1 second), independent of every other
 /// client's tokens on this same running server. No-op when the client has no override — those
 /// tokens just use the server-wide default set via options.SetAccessTokenLifetime above.
 /// </summary>

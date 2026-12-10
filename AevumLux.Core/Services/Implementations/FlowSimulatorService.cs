@@ -34,7 +34,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         ["response_type_token"] = "Tells the server to put the access token directly in the redirect's URL fragment, instead of a code to exchange. This is the property that makes Implicit deprecated — see the warning below.",
         ["client_id"] = "Identifies which registered application is making this request. Comes from the Client ID field above (or the selected scenario provider).",
         ["redirect_uri"] = "Where the server should send the browser back to after the user signs in. Must exactly match what's registered on the server, or the request is rejected before any login page is shown.",
-        ["scope"] = "Space-delimited list of permissions being requested. \"offline_access\" is what causes the server to also issue a refresh token alongside the access token.",
+        ["scope"] = "Space-delimited list of permissions being requested. \"offline_access\" asks for a refresh token. The server decides whether to give one, and some also require prompt=consent.",
         ["scope_granted"] = "The scopes actually granted — may be narrower than what was requested if the server or user restricted it.",
         ["nonce"] = "A random value for this login. The server copies it into the ID token, and AevumLux checks it matches, so an ID token from another login can't be replayed here. Only sent when the scope includes openid.",
         ["claim_iss"] = "Who issued the ID token. Must match the issuer in the discovery document exactly.",
@@ -65,7 +65,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         ["carried_forward"] = "Carried forward from the original authorize request so the server can resume it once sign-in succeeds.",
         ["username_ropc"] = "The user's real username, typed into AevumLux's own UI and sent straight to the token endpoint — never to the identity provider's own login page. This is the anti-pattern this flow demonstrates.",
         ["password_ropc"] = "The user's real password, collected by AevumLux (masked here, but sent in the clear in the actual request body below). Compare to Authorization Code, where an app using the system browser never sees this value at all.",
-        ["access_token"] = "The credential AevumLux now uses to call the API on the user's behalf — sent as \"Authorization: Bearer <token>\" on each API request.",
+        ["access_token"] = "The credential an app uses to call an API, sent as \"Authorization: Bearer <token>\". It stands for the user, or for the application itself in Client Credentials. This simulator does not call an API with it.",
         ["access_token_fragment"] = "The access token itself, sitting right here in the URL fragment — visible in browser history, dev tools, and anywhere else this URL ends up. This is the anti-pattern: compare to Authorization Code, where the token only ever travels in a POST body.",
         ["id_token"] = "An OpenID Connect token describing who the user is (a JWT AevumLux can decode directly) — distinct from the access token, which is what the API checks.",
         ["token_type"] = "How the access token should be presented — \"Bearer\" means any holder of the token can use it, so it must be kept as confidential as a password.",
@@ -81,6 +81,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
     /// per flow) — for those, <paramref name="key"/> is a distinct lookup key while
     /// <paramref name="displayName"/> is what's actually shown as the parameter's name.
     /// </summary>
+    private const string UnreportedStatusNote = "The popup does not report status codes, so this is the standard one for this step, not one read from the server.";
+
     private static ParameterExplanation Explain(string key, string value, string? displayName = null) =>
         new() { Name = displayName ?? key, Value = value, Explanation = ParameterExplanations.GetValueOrDefault(key, string.Empty) };
 
@@ -118,7 +120,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client calls the authorize endpoint",
-            InYourApp = "Your step 1. Start the login.\nBefore you start: register the app at your provider as a SPA, web or native app (Microsoft Entra needs the SPA platform for CORS).\nYou need: authorization_endpoint (from discovery), client_id, a redirect_uri registered at your provider, and scope: openid to learn who signed in, your API's scope (Auth0 also needs an audience parameter) and offline_access for a refresh token.\nDo: create a random code_verifier (43 to 128 characters), state and, for openid, nonce. Save them. Send the whole browser to the endpoint with client_id, redirect_uri, scope, state, nonce (for openid), response_type=code, code_challenge=BASE64URL(SHA256(code_verifier)) without padding, and code_challenge_method=S256. A maintained library does all of this.\n• SPA: save in sessionStorage, then window.location.assign(url). Library: oidc-client-ts.\n• Server web app: save in the session or an encrypted cookie, then redirect. ASP.NET: AddCookie plus AddOpenIdConnect with ResponseType = \"code\", and SaveTokens = true if you call APIs. Register https://your-app/signin-oidc, its default redirect path.\n• Desktop or mobile: open the system browser, never an embedded one. Libraries: AppAuth, MSAL, Duende OidcClient.",
+            InYourApp = "Your step 1. Start the login.\nBefore you start: register the app at your provider as a SPA, web or native app (Microsoft Entra needs the SPA platform for CORS).\nYou need: authorization_endpoint (from discovery), client_id, a redirect_uri registered at your provider, and scope: openid to learn who signed in, your API's scope (Auth0 also needs an audience parameter) and offline_access for a refresh token (some providers also need prompt=consent).\nDo: create a random code_verifier (43 to 128 characters), state and, for openid, nonce. Save them. Send the whole browser to the endpoint with client_id, redirect_uri, scope, state, nonce (for openid), response_type=code, code_challenge=BASE64URL(SHA256(code_verifier)) without padding, and code_challenge_method=S256. A maintained library does all of this.\n• SPA: save in sessionStorage, then window.location.assign(url). Library: oidc-client-ts.\n• Server web app: save in the session or an encrypted cookie, then redirect. ASP.NET: AddCookie plus AddOpenIdConnect with ResponseType = \"code\", and SaveTokens = true if you call APIs. Register https://your-app/signin-oidc, its default redirect path.\n• Desktop or mobile: open the system browser, never an embedded one. Libraries: AppAuth, MSAL, Duende OidcClient.",
             Explanation = "AevumLux builds the authorization URL and opens it in a browser popup. A PKCE code_challenge is sent now; only AevumLux holds the matching code_verifier, so a stolen authorization code alone can't be exchanged for a token.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -204,7 +206,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             StartedAt = DateTime.UtcNow,
             CompletedAt = DateTime.UtcNow,
             Response = new HttpResponseDetail { StatusCode = 200, Body = "(HTML login page — not itself an OAuth response, no fields to break down)" },
-            ResponseExplanation = "Instead of an error or a redirect, the server returns an HTML page asking for a username and password. This is the identity provider's own UI — AevumLux does not build or control this page. OAuth itself doesn't define a login endpoint; this response comes from the same /connect/authorize URL step 1 called — this server, like many real ones, uses one endpoint for both showing the login form (GET) and handling its submission (POST, step 3).",
+            ResponseExplanation = UnreportedStatusNote + " Instead of an error or a redirect, the server returns an HTML page asking for a username and password. This is the identity provider's own UI — AevumLux does not build or control this page. OAuth itself doesn't define a login endpoint; this response comes from the same /connect/authorize URL step 1 called — this server, like many real ones, uses one endpoint for both showing the login form (GET) and handling its submission (POST, step 3).",
         };
         yield return loginPageStep;
 
@@ -292,6 +294,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             Explanation = "The server checks the submitted credentials. If they're valid, instead of returning a page it returns an HTTP redirect (302) pointing at the client's redirect_uri, with an authorization code attached to the URL as a query parameter.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
+            ResponseExplanation = UnreportedStatusNote,
             Response = new HttpResponseDetail
             {
                 StatusCode = 302,
@@ -306,22 +309,6 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         yield return authRedirectStep;
 
-        if (error is not null)
-        {
-            authRedirectStep.Status = FlowStepStatus.Failed;
-            authRedirectStep.CompletedAt = DateTime.UtcNow;
-            authRedirectStep.Error = new FlowError
-            {
-                ErrorCode = error,
-                RawResponse = redirectResult.Query,
-                PlainEnglishExplanation = $"The authorization server returned an error instead of a code: {queryParams["error_description"] ?? error}",
-                LikelyCauses = ["Redirect URI mismatch", "Client not permitted to use this grant type", "Requested scope not allowed for this client"],
-                ActionableFix = "Check the provider's client registration on the server against the values used here.",
-            };
-            yield return authRedirectStep;
-            yield break;
-        }
-
         if (returnedState != state)
         {
             authRedirectStep.Status = FlowStepStatus.Failed;
@@ -333,6 +320,22 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 PlainEnglishExplanation = "The 'state' value returned by the server doesn't match the one AevumLux sent — a sign the redirect may not be trustworthy (e.g. a cross-site request forgery attempt).",
                 LikelyCauses = ["The redirect came from a stale or replayed URL"],
                 ActionableFix = "Restart the flow.",
+            };
+            yield return authRedirectStep;
+            yield break;
+        }
+
+        if (error is not null)
+        {
+            authRedirectStep.Status = FlowStepStatus.Failed;
+            authRedirectStep.CompletedAt = DateTime.UtcNow;
+            authRedirectStep.Error = new FlowError
+            {
+                ErrorCode = error,
+                RawResponse = redirectResult.Query,
+                PlainEnglishExplanation = $"The authorization server returned an error instead of a code: {queryParams["error_description"] ?? error}",
+                LikelyCauses = ["Redirect URI mismatch", "Client not permitted to use this grant type", "Requested scope not allowed for this client"],
+                ActionableFix = "Check the provider's client registration on the server against the values used here.",
             };
             yield return authRedirectStep;
             yield break;
@@ -434,7 +437,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             StepNumber = ++step,
             Title = "Identity provider validates and issues tokens",
             InYourApp = "You get: access_token, and depending on scope id_token and refresh_token.\nDo: send the access token to your API as 'Authorization: Bearer <token>'. Don't build app logic on its contents: it is meant for the API.\n• SPA: keep tokens in memory or let a backend hold them. oidc-client-ts uses sessionStorage unless you set userStore to a WebStorageStateStore over InMemoryWebStorage (a page reload then signs in again).\n• Server web app: keep them on the server and give the browser only your own session cookie. ASP.NET's SaveTokens puts them in that encrypted cookie; set a SessionStore to keep them on the server.\n• Desktop or mobile: keep the refresh token in the operating system's secure storage.",
-            Explanation = "The server recomputes the code_challenge from the code_verifier AevumLux just sent and checks it matches what step 1 sent originally — proving this exchange is coming from the same client/session that started the flow. If it matches, it issues an access token (and, since offline_access was requested, a refresh token).",
+            Explanation = "The server recomputes the code_challenge from the code_verifier AevumLux just sent and checks it matches what step 1 sent originally — proving this exchange is coming from the same client/session that started the flow. If it matches, it issues an access token (and a refresh token, if offline_access was requested and the server allows it).",
             Status = tokenStatus,
             StartedAt = tokenCompletedAt ?? DateTime.UtcNow,
             CompletedAt = tokenCompletedAt,
@@ -831,8 +834,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         }
         catch (Exception)
         {
-            userCodeStep.Status = FlowStepStatus.Success;
-            userCodeStep.ResponseExplanation = "The verification popup could not be shown. The poll below will time out unless the verification URL is opened manually.";
+            userCodeStep.Status = FlowStepStatus.Failed;
+            userCodeStep.Explanation += $" The popup could not be shown: open {verificationUri} yourself and enter the code. Polling continues meanwhile.";
         }
         finally
         {
@@ -1156,7 +1159,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             StartedAt = DateTime.UtcNow,
             CompletedAt = DateTime.UtcNow,
             Response = new HttpResponseDetail { StatusCode = 200, Body = "(HTML login page — not itself an OAuth response, no fields to break down)" },
-            ResponseExplanation = "Same as Authorization Code — the server shows a login page and waits for the user to sign in, from this same /connect/authorize URL.",
+            ResponseExplanation = UnreportedStatusNote + " Same as Authorization Code — the server shows a login page and waits for the user to sign in, from this same /connect/authorize URL.",
         };
         yield return loginPageStep;
 
@@ -1254,6 +1257,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 "test server's underlying library, technically still support it — the fact that it needs deliberate " +
                 "opt-in per client, as it does here, is itself a sign of where the industry has moved). Use " +
                 "Authorization Code + PKCE instead; it covers every case Implicit did.",
+            ResponseExplanation = UnreportedStatusNote,
             Response = new HttpResponseDetail
             {
                 StatusCode = 302,
@@ -1272,6 +1276,22 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         yield return authRedirectStep;
 
+        if (returnedState != state)
+        {
+            authRedirectStep.Status = FlowStepStatus.Failed;
+            authRedirectStep.CompletedAt = DateTime.UtcNow;
+            authRedirectStep.Error = new FlowError
+            {
+                ErrorCode = "state_mismatch",
+                RawResponse = redirectResult.Fragment,
+                PlainEnglishExplanation = "The 'state' value returned does not match what AevumLux sent.",
+                LikelyCauses = ["Unexpected server response"],
+                ActionableFix = "Check the server logs for the test IdentityServer.",
+            };
+            yield return authRedirectStep;
+            yield break;
+        }
+
         if (error is not null)
         {
             authRedirectStep.Status = FlowStepStatus.Failed;
@@ -1288,17 +1308,15 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             yield break;
         }
 
-        if (returnedState != state || string.IsNullOrEmpty(accessToken))
+        if (string.IsNullOrEmpty(accessToken))
         {
             authRedirectStep.Status = FlowStepStatus.Failed;
             authRedirectStep.CompletedAt = DateTime.UtcNow;
             authRedirectStep.Error = new FlowError
             {
-                ErrorCode = string.IsNullOrEmpty(accessToken) ? "missing_token" : "state_mismatch",
+                ErrorCode = "missing_token",
                 RawResponse = redirectResult.Fragment,
-                PlainEnglishExplanation = string.IsNullOrEmpty(accessToken)
-                    ? "The redirect completed without an access token or an error."
-                    : "The 'state' value returned doesn't match what AevumLux sent.",
+                PlainEnglishExplanation = "The redirect completed without an access token or an error.",
                 LikelyCauses = ["Unexpected server response"],
                 ActionableFix = "Check the server logs for the test IdentityServer.",
             };
@@ -1308,7 +1326,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
         authRedirectStep.Status = FlowStepStatus.Success;
         authRedirectStep.CompletedAt = DateTime.UtcNow;
-        authRedirectStep.ResponseExplanation = "The browser was redirected back with the access token sitting in the URL fragment — visible to this step, but also to anything else with access to that URL.";
+        authRedirectStep.ResponseExplanation = UnreportedStatusNote + " The browser was redirected back with the access token sitting in the URL fragment — visible to this step, but also to anything else with access to that URL.";
         yield return authRedirectStep;
 
         // Step 5: the client's popup notices the redirect and reads the token out of it.

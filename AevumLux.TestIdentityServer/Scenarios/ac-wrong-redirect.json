@@ -1,6 +1,6 @@
 {
   "name": "ac-wrong-redirect",
-  "description": "The server has the client registered with a different redirect URI than the one AevumLux will send. Demonstrates the invalid_client / redirect URI mismatch error — one of the most common Authorization Code setup mistakes.",
+  "description": "The server has the client registered with a different redirect URI than the one AevumLux will send. Demonstrates the invalid_request error for a redirect URI mismatch — one of the most common Authorization Code setup mistakes.",
   "clients": [
     {
       "clientId": "ac-wrong-redirect",

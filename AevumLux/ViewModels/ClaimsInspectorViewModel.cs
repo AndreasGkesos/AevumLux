@@ -231,7 +231,7 @@ public sealed partial class ClaimsInspectorViewModel : ObservableObject
 
     private static string Describe(string key) => key switch
     {
-        "sub" => "The unique identifier of the subject (user) this token represents.",
+        "sub" => "The identifier of the subject (user) this token represents. Unique only within one issuer, so recognise a user by iss + sub.",
         "name" => "The user's full display name.",
         "given_name" => "The user's first name.",
         "family_name" => "The user's last name.",
@@ -266,7 +266,7 @@ public sealed partial class ClaimsInspectorViewModel : ObservableObject
         "oid" => "Object ID — a stable identifier for the user within the provider's directory.",
 
         "alg" => "Algorithm — the cryptographic algorithm used to sign this token.",
-        "typ" => "Type — identifies the token as a JWT.",
+        "typ" => "Type — what kind of token this is, for example JWT, or at+jwt for an access token (RFC 9068).",
         "kid" => "Key ID — identifies which key from the provider's JWKS was used to sign this token.",
 
         _ => string.Empty

@@ -16,7 +16,7 @@
         <StackPanel Grid.Row="0" Padding="24,24,24,0" Spacing="2">
             <TextBlock Text="Flow Simulator" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock
-                Text="Walks through a real OAuth 2.0 / OIDC flow step by step against a real token endpoint. Nothing here is faked — pick a provider, pick a flow, and press Run."
+                Text="Walks through a real OAuth 2.0 / OIDC flow step by step against a real token endpoint. Requests go to the provider you pick and the responses are its own, except the status code on the two browser steps, which the popup does not report."
                 Style="{StaticResource BodyTextBlockStyle}"
                 Opacity="0.6"
                 TextWrapping="Wrap" />

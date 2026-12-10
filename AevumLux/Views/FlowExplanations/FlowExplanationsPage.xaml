@@ -40,6 +40,11 @@
                             One HTTP request. The app POSTs directly to the token endpoint with its client_id and client_secret; the server verifies them and, if valid, returns an access token immediately. There is no redirect, no browser, no second step.
                         </TextBlock>
 
+                        <TextBlock Text="Watch out for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
+                            Send the access token as 'Authorization: Bearer', over HTTPS only and never in the URL. Anyone holding it can use it, so don't log it. The API must check its signature, issuer, audience and expiry.
+                        </TextBlock>
+
                         <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
                         <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">
                             <StackPanel Spacing="4">
@@ -82,6 +87,11 @@
                             </TextBlock>
                         </StackPanel>
 
+                        <TextBlock Text="Watch out for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
+                            A desktop app should redirect to 127.0.0.1 or [::1] rather than localhost, and the provider should accept any port there (RFC 8252). Everywhere else the redirect_uri must match exactly. If the redirect carries an iss parameter, check it is your provider.
+                        </TextBlock>
+
                         <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
                         <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">
                             <StackPanel Spacing="4">
@@ -113,7 +123,12 @@
 
                         <TextBlock Text="What happens" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
                         <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            One HTTP request, same shape as Client Credentials — the app POSTs its stored refresh_token to the token endpoint (with a client_secret too, if it's a confidential client) and gets back a fresh access token, and usually a new refresh_token too. Reusing an already-rotated refresh_token is expected to fail with invalid_grant — though most servers, including this test IdP, allow a short grace window (a few seconds) after rotation where the old token still works, to tolerate network retries.
+                            One HTTP request, same shape as Client Credentials — the app POSTs its stored refresh_token to the token endpoint (with a client_secret too, if it's a confidential client) and gets back a fresh access token, and usually a new refresh_token too. Reusing an already-rotated refresh_token is expected to fail with invalid_grant — though a server may allow a short grace period after rotation, to tolerate network retries. This test IdP allows 30 seconds.
+                        </TextBlock>
+
+                        <TextBlock Text="Watch out for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
+                            A public client's refresh token should rotate or be bound to the client. With rotation, a provider that sees an old token again may revoke them all and sign the user out, because it can't tell a thief from you. A refresh can ask for a narrower scope, never a wider one.
                         </TextBlock>
 
                         <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
@@ -151,9 +166,14 @@
                                 2. The person visits the verification URL on any device with a browser, signs in on a real login page, and types in the user_code themselves — the code is never pre-filled by the link, so this step still requires manually copying it over — to link their approval back to the waiting device's pending request.
                             </TextBlock>
                             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                                3. Meanwhile, the original device polls the token endpoint at a fixed interval with the device_code. The server returns authorization_pending until the person approves, then a normal token response. If the server ever replies slow_down, the polling client must add at least 5 seconds to its interval for every request after that.
+                                3. Meanwhile, the original device (this simulator starts once you close the popup) polls the token endpoint at a fixed interval with the device_code. The server returns authorization_pending until the person approves, then a normal token response. If the server ever replies slow_down, the polling client must add at least 5 seconds to its interval for every request after that.
                             </TextBlock>
                         </StackPanel>
+
+                        <TextBlock Text="Watch out for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
+                            Device code phishing: an attacker starts the flow and persuades someone else to enter the code. Tell people to enter only a code shown on their own device, and enable this flow only for clients that need it.
+                        </TextBlock>
 
                         <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
                         <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">

@@ -551,7 +551,10 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         if (string.IsNullOrWhiteSpace(discovery.TokenEndpoint))
             throw new InvalidOperationException("The discovery document has no token_endpoint.");
 
-        var deviceAuthorizationEndpoint = new Uri(new Uri(discovery.TokenEndpoint), "/connect/device").ToString();
+        if (string.IsNullOrWhiteSpace(discovery.DeviceAuthorizationEndpoint))
+            throw new InvalidOperationException("The discovery document has no device_authorization_endpoint, so this provider doesn't offer Device Code.");
+
+        var deviceAuthorizationEndpoint = discovery.DeviceAuthorizationEndpoint;
         var step = 0;
 
         // Step 1: client requests a device_code + user_code pair.
@@ -590,6 +593,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         string? deviceCode = null;
         string? userCode = null;
         string? verificationUri = null;
+        // RFC 8628 §3.2: wait "interval" seconds between polls, 5 if the server doesn't say.
+        var pollInterval = TimeSpan.FromSeconds(5);
+        var codeLifetime = TimeSpan.FromMinutes(5);
         HttpResponseDetail? deviceResponse = null;
         FlowStepStatus deviceStatus;
         FlowError? deviceError = null;
@@ -627,6 +633,10 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 deviceResponse.Parameters.Add(Explain("device_code", deviceCode ?? string.Empty));
                 deviceResponse.Parameters.Add(Explain("user_code", userCode ?? string.Empty));
                 deviceResponse.Parameters.Add(Explain("verification_uri", verificationUri ?? string.Empty));
+                if (root.TryGetProperty("interval", out var interval) && interval.TryGetInt32(out var intervalSeconds) && intervalSeconds > 0)
+                    pollInterval = TimeSpan.FromSeconds(intervalSeconds);
+                if (root.TryGetProperty("expires_in", out var lifetime) && lifetime.TryGetInt32(out var lifetimeSeconds))
+                    codeLifetime = TimeSpan.FromSeconds(lifetimeSeconds);
                 if (root.TryGetProperty("expires_in", out var deviceExpiresIn))
                     deviceResponse.Parameters.Add(Explain("expires_in_device", deviceExpiresIn.ToString(), "expires_in"));
 
@@ -708,20 +718,28 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             ["client_id"] = provider.ClientId,
         };
 
-        const int maxAttempts = 10;
-        // RFC 8628 §3.5: on slow_down, the client must increase its polling interval by at
-        // least 5 seconds for all subsequent requests — not just wait once and resume the old
-        // rate. pollInterval accumulates that increase across the whole loop.
-        var pollInterval = TimeSpan.FromSeconds(2);
-        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        // A real client polls until the code expires. The simulator stops sooner, because
+        // polling only starts once the popup is closed and there is nothing left to wait for.
+        const int maxAttempts = 12;
+        var deadline = DateTime.UtcNow + codeLifetime;
+        // The first attempt gets its own two cards; later "still pending" attempts all update
+        // one card (same StepNumber), so they don't bury the rest of the flow.
+        var pendingStepNumber = 0;
+        var attempts = 0;
+        while (attempts < maxAttempts && DateTime.UtcNow + pollInterval < deadline)
         {
+            var attempt = ++attempts;
             await Task.Delay(pollInterval, cancellationToken);
+
+            var isFirst = attempt == 1;
+            if (attempt == 2)
+                pendingStepNumber = ++step;
 
             var pollRequestStep = new FlowStep
             {
-                StepNumber = ++step,
+                StepNumber = isFirst ? ++step : pendingStepNumber,
                 Title = $"Client polls the token endpoint (attempt {attempt}/{maxAttempts})",
-                Explanation = "While waiting for the user to approve, AevumLux polls the token endpoint with the device_code at a fixed interval (increasing it if the server asks to slow down).",
+                Explanation = $"While waiting for the user to approve, AevumLux polls the token endpoint with the device_code every {pollInterval.TotalSeconds:0} seconds (the server's interval, or 5 if it gives none, plus 5 each time it answers slow_down).",
                 Status = FlowStepStatus.InProgress,
                 StartedAt = DateTime.UtcNow,
                 Request = new HttpRequestDetail
@@ -738,7 +756,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                     ],
                 },
             };
-            yield return pollRequestStep;
+            if (isFirst)
+                yield return pollRequestStep;
 
             using var content = new FormUrlEncodedContent(pollFormValues);
             using var response = await _httpClient.PostAsync(discovery.TokenEndpoint, content, cancellationToken);
@@ -746,7 +765,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
             pollRequestStep.Status = FlowStepStatus.Success;
             pollRequestStep.CompletedAt = DateTime.UtcNow;
-            yield return pollRequestStep;
+            if (isFirst)
+                yield return pollRequestStep;
 
             var pollResponse = new HttpResponseDetail
             {
@@ -778,6 +798,23 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             if (error.ErrorCode == "slow_down")
                 pollInterval += TimeSpan.FromSeconds(5);
 
+            if (!isFirst && stillPending)
+            {
+                yield return new FlowStep
+                {
+                    StepNumber = pendingStepNumber,
+                    Title = $"Still waiting for approval (attempt {attempt}/{maxAttempts})",
+                    Explanation = pollRequestStep.Explanation,
+                    Status = FlowStepStatus.Success,
+                    StartedAt = pollRequestStep.StartedAt,
+                    CompletedAt = DateTime.UtcNow,
+                    Request = pollRequestStep.Request,
+                    Response = pollResponse,
+                    ResponseExplanation = "Not approved yet. This card updates with each new attempt.",
+                };
+                continue;
+            }
+
             var thisPollResponseStep = new FlowStep
             {
                 StepNumber = ++step,
@@ -806,7 +843,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             {
                 ErrorCode = "polling_timeout",
                 RawResponse = string.Empty,
-                PlainEnglishExplanation = $"Gave up after {maxAttempts} polls without approval.",
+                PlainEnglishExplanation = $"Gave up after {attempts} polls without approval. A real client would keep polling until the code expires, {codeLifetime.TotalMinutes:0} minutes after it was issued.",
                 LikelyCauses = ["The verification step never completed"],
                 ActionableFix = "Try running the flow again.",
             },

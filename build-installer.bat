@@ -24,6 +24,19 @@ dotnet publish "%~dp0AevumLux\AevumLux.csproj" -c Release -r win-x64 --self-cont
 if errorlevel 1 goto :error
 
 echo.
+echo Copying the Visual C++ runtime, which the Windows App Runtime needs...
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+"%VSWHERE%" -latest -prerelease -property installationPath > "%TEMP%\aevumlux-vs.txt"
+set "VSPATH="
+set /p VSPATH=<"%TEMP%\aevumlux-vs.txt"
+del "%TEMP%\aevumlux-vs.txt"
+set "CRT="
+for /d %%D in ("!VSPATH!\VC\Redist\MSVC\14.*") do for /d %%C in ("%%D\x64\Microsoft.VC*.CRT") do set "CRT=%%C"
+if not defined CRT goto :error_crt
+copy /y "!CRT!\*.dll" "%STAGING%" >nul
+if errorlevel 1 goto :error
+
+echo.
 echo Publishing AevumLux.TestIdentityServer into TestIdp\...
 dotnet publish "%~dp0AevumLux.TestIdentityServer\AevumLux.TestIdentityServer.csproj" -c Release -r win-x64 --self-contained true -o "%STAGING%\TestIdp"
 if errorlevel 1 goto :error
@@ -45,6 +58,11 @@ exit /b 0
 :error
 echo.
 echo Build failed.
+exit /b 1
+
+:error_crt
+echo.
+echo Could not find the Visual C++ runtime files in the Visual Studio installation.
 exit /b 1
 
 :error_version

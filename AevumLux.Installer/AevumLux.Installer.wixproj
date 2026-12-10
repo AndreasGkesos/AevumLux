@@ -2,6 +2,9 @@
   <PropertyGroup>
     <OutputType>Package</OutputType>
     <InstallerPlatform>x64</InstallerPlatform>
+    <!-- Some of Microsoft's Windows App Runtime language files carry language IDs that
+         Windows Installer's validator (ICE03) rejects. They install fine. -->
+    <SuppressIces>ICE03</SuppressIces>
   </PropertyGroup>
 
   <ItemGroup>

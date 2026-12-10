@@ -124,7 +124,7 @@ For a standalone install with no .NET SDK or Visual Studio required on the targe
 build-installer.bat
 ```
 
-from the repo root. This publishes both `AevumLux` and `AevumLux.TestIdentityServer` as self-contained win-x64 executables, then packages them into `AevumLux.Installer\bin\Release\AevumLux.Installer.msi`. The resulting MSI is fully self-contained (embeds its payload) and can be copied/run anywhere.
+from the repo root. This publishes both `AevumLux` and `AevumLux.TestIdentityServer` as self-contained win-x64 executables, copies in the Visual C++ runtime from your Visual Studio installation, then packages them into `AevumLux.Installer\bin\Release\AevumLux.Installer.msi`. The resulting MSI is fully self-contained (embeds its payload, including .NET, the Windows App Runtime and the Visual C++ runtime) and can be copied/run anywhere.
 
 The installer places `AevumLux.exe` and a bundled, pre-published `TestIdp\` folder side by side in `Program Files\AevumLux\` — the same relative layout as a dev build, so the running app finds the test IdP identically either way. It also copies `ReadMe.txt` and `Scenarios.md` alongside the installed exe, since an installed-only user has no repo to read those from.
 

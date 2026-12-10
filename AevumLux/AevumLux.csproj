@@ -11,12 +11,14 @@
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- Ship the Windows App Runtime with the app, so a PC doesn't need it installed. -->
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <WindowsAppSdkBootstrapAutoInitializeOptions_Default>true</WindowsAppSdkBootstrapAutoInitializeOptions_Default>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Company>Andreas Gkesos</Company>
     <Product>AevumLux</Product>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>

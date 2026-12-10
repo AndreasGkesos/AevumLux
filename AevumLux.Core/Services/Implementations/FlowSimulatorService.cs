@@ -801,17 +801,19 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             {
                 using var doc = JsonDocument.Parse(rawBody);
                 var root = doc.RootElement;
-                deviceCode = root.GetProperty("device_code").GetString();
-                userCode = root.GetProperty("user_code").GetString();
+                deviceCode = ReadString(root, "device_code");
+                userCode = ReadString(root, "user_code");
                 // Deliberately the plain verification_uri, not verification_uri_complete — a
                 // real device-code flow has the person type the user_code in by hand on their
                 // own device, which is the entire reason this flow exists. Auto-filling it via
                 // the complete URI would skip the step Flow Simulator exists to demonstrate.
-                verificationUri = root.GetProperty("verification_uri").GetString();
+                // Google names it verification_url, from before RFC 8628 settled on verification_uri.
+                var verificationName = root.TryGetProperty("verification_uri", out _) ? "verification_uri" : "verification_url";
+                verificationUri = ReadString(root, verificationName);
 
                 deviceResponse.Parameters.Add(Explain("device_code", deviceCode ?? string.Empty));
                 deviceResponse.Parameters.Add(Explain("user_code", userCode ?? string.Empty));
-                deviceResponse.Parameters.Add(Explain("verification_uri", verificationUri ?? string.Empty));
+                deviceResponse.Parameters.Add(Explain("verification_uri", verificationUri ?? string.Empty, verificationName));
                 if (root.TryGetProperty("interval", out var interval) && interval.TryGetInt32(out var intervalSeconds) && intervalSeconds > 0)
                     pollInterval = TimeSpan.FromSeconds(intervalSeconds);
                 if (root.TryGetProperty("expires_in", out var lifetime) && lifetime.TryGetInt32(out var lifetimeSeconds))
@@ -820,7 +822,19 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                     deviceResponse.Parameters.Add(Explain("expires_in_device", deviceExpiresIn.ToString(), "expires_in"));
 
                 deviceStatus = FlowStepStatus.Success;
+
+                if (deviceCode is null || userCode is null || verificationUri is null)
+                {
+                    deviceStatus = FlowStepStatus.Failed;
+                    deviceError = InvalidDeviceResponse(rawBody);
+                }
             }
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            // Not JSON, or not shaped like a device authorization response.
+            deviceStatus = FlowStepStatus.Failed;
+            deviceError = InvalidDeviceResponse(deviceResponse?.Body ?? ex.Message);
         }
         catch (HttpRequestException ex)
         {
@@ -864,7 +878,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client opens the verification page for the user",
-            InYourApp = "Your step 2. Tell the person where to go.\nDo: show verification_uri and user_code, in the terminal or on the screen. If the provider returns verification_uri_complete, you can show it as a QR code. The login page itself is the provider's: nothing to build.",
+            InYourApp = "Your step 2. Tell the person where to go.\nDo: show verification_uri (Google calls it verification_url) and user_code, in the terminal or on the screen. If the provider returns verification_uri_complete, you can show it as a QR code. The login page itself is the provider's: nothing to build.",
             Explanation = $"In a real flow, the person would visit the verification URL on a genuinely separate device with a browser (their phone, a nearby PC) — the device asking for approval (a TV, a CLI) typically has no keyboard to type a code into. This simulation doesn't involve a second physical device: AevumLux is standing in for both, and opens the verification page itself in a popup right now. Sign in there with this scenario's test credentials, and when it asks for a code, type in this one: {userCode}",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -1598,6 +1612,18 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             };
         }
     }
+
+    private static string? ReadString(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static FlowError InvalidDeviceResponse(string rawBody) => new()
+    {
+        ErrorCode = "invalid_device_response",
+        RawResponse = rawBody,
+        PlainEnglishExplanation = "The provider answered, but not with a usable device authorization response: device_code, user_code and verification_uri are required.",
+        LikelyCauses = ["The URL is not the provider's device authorization endpoint", "The provider names or nests these fields differently from RFC 8628"],
+        ActionableFix = "Compare the response body below with the provider's documentation.",
+    };
 
     private static FlowError ParseOAuthError(string rawBody)
     {

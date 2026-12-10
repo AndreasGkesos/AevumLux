@@ -37,6 +37,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         ["scope"] = "Space-delimited list of permissions being requested. \"offline_access\" asks for a refresh token. The server decides whether to give one, and some also require prompt=consent. Google is different: it rejects offline_access and wants access_type=offline instead, sent from the Extra parameters tab.",
         ["scope_granted"] = "The scopes actually granted — may be narrower than what was requested if the server or user restricted it.",
         ["nonce"] = "A random value for this login. The server copies it into the ID token, and AevumLux checks it matches, so an ID token from another login can't be replayed here. Only sent when the scope includes openid.",
+        ["claim_azp"] = "Authorized party: the application the ID token was issued to. If present, it must be your client_id.",
         ["claim_iss"] = "Who issued the ID token. Must match the issuer in the discovery document exactly. The exception is Microsoft Entra's shared (common) endpoint, whose issuer contains {tenantid}: put the token's tid there before comparing, and accept only the tenants you allow.",
         ["claim_aud"] = "Who the ID token is for. Must be this app's client_id. An access token's audience is the API instead.",
         ["claim_sub"] = "The identity provider's identifier for the user. Use iss + sub to recognise a returning user, not the name or email.",
@@ -475,7 +476,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = stepNumber,
             Title = "Client validates the ID token",
-            InYourApp = "Your step 4. Find out who signed in.\nYou need: id_token, jwks_uri, your issuer, your client_id and the saved nonce.\nDo: check the signature with the provider's keys, that iss, aud and nonce match, and that exp is in the future. Let a library do it. Then recognise the user by iss + sub and start your own session.",
+            InYourApp = "Your step 4. Find out who signed in.\nYou need: id_token, jwks_uri, your issuer, your client_id and the saved nonce.\nDo: check the signature with the provider's keys, that iss, aud and nonce match, and that exp is in the future. If the token has azp, it must be your client_id (or another client of yours that you trust, as with Google mobile apps); if aud names other applications too, azp must be there. Let a library do it. Then recognise the user by iss + sub and start your own session.",
             Explanation = "The ID token says who signed in. Before believing it, AevumLux fetches the provider's public keys and checks the signature, issuer, audience, expiry and nonce (OpenID Connect Core 3.1.3.7).",
             Status = FlowStepStatus.Failed,
             StartedAt = DateTime.UtcNow,
@@ -505,11 +506,18 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 var jwt = new JwtSecurityTokenHandler().ReadJwtToken(idToken);
                 response.Body = JsonSerializer.Serialize(
                     jwt.Payload.ToDictionary(c => c.Key, c => c.Value), new JsonSerializerOptions { WriteIndented = true });
-                foreach (var name in new[] { "iss", "aud", "sub", "exp", "nonce", "at_hash" })
+                foreach (var name in new[] { "iss", "aud", "azp", "sub", "exp", "nonce", "at_hash" })
                 {
                     if (jwt.Payload.TryGetValue(name, out var value))
-                        response.Parameters.Add(Explain("claim_" + name, value?.ToString() ?? string.Empty, name));
+                        response.Parameters.Add(Explain("claim_" + name, name == "aud" ? string.Join(", ", jwt.Audiences) : value?.ToString() ?? string.Empty, name));
                 }
+
+                // OpenID Connect Core 3.1.3.7: finding your client_id in aud is not enough.
+                var authorizedParty = jwt.Payload.TryGetValue("azp", out var azp) ? azp?.ToString() : null;
+                if (authorizedParty is not null && authorizedParty != clientId)
+                    problems.Add($"azp: the ID token was issued to '{authorizedParty}', not to '{clientId}'.");
+                else if (authorizedParty is null && jwt.Audiences.Count() > 1)
+                    problems.Add("aud: the ID token also names other applications, and has no azp saying it was issued to this one.");
 
                 if (!jwt.Payload.TryGetValue("nonce", out var returnedNonce) || returnedNonce?.ToString() != nonce)
                     problems.Add("Nonce: the ID token doesn't carry the nonce sent with this login.");

@@ -127,6 +127,23 @@ This test IdP has no real user store or consent screen, but it does show a real 
 
 ---
 
+## ac-wrong-audience
+
+**What it demonstrates:** An ID token that must be rejected. The sign-in works and the signature is good, but the token also names `some-other-app` in `aud`, and `azp` says it was issued to that application. Checking only that your client ID appears in `aud` would let it through.
+
+**Client to use in AevumLux (seeded automatically as "AC — Wrong Audience"):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `ac-wrong-audience` |
+| Client Secret | *(none — public client)* |
+| Redirect URI | `http://localhost:7890/callback` |
+| Scope | `openid api offline_access` |
+
+**Expected result:** Tokens are issued, then the "Client validates the ID token" step fails because of `azp`.
+
+---
+
 ## ac-confidential
 
 **What it demonstrates:** A confidential client, such as a server-side web app. The login and redirect are the same as `ac-happy-path`, but the token request must also carry the `client_secret`. Leave the secret blank to see `401 invalid_client`.

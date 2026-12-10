@@ -1,0 +1,18 @@
+{
+  "name": "ac-wrong-audience",
+  "description": "Sign-in works, but the ID token also names another application and says it was issued to that one. The client must reject it.",
+  "clients": [
+    {
+      "clientId": "ac-wrong-audience",
+      "clientSecret": "",
+      "displayName": "AC - Wrong Audience",
+      "allowedScopes": [ "openid", "api", "offline_access" ],
+      "grantTypes": [ "authorization_code", "refresh_token" ],
+      "redirectUris": [ "http://localhost:7890/callback" ],
+      "isPublicClient": true,
+      "extraIdTokenAudience": "some-other-app",
+      "testUsername": "test-user",
+      "testPassword": "test-password"
+    }
+  ]
+}

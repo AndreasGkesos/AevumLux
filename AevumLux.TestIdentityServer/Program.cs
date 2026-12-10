@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
+using OpenIddict.Server;
 using OpenIddict.Server.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -69,6 +70,25 @@ builder.Services.AddOpenIddict()
         options.AllowPasswordFlow();
 
         options.RequireProofKeyForCodeExchange();
+
+        // Deliberately issues a bad ID token for the clients that ask for one, so the client's
+        // checks have something to catch. Runs after OpenIddict has prepared the token's claims
+        // and before it is signed.
+        options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
+            .UseInlineHandler(context =>
+            {
+                if (context.IdentityTokenPrincipal is { } idToken
+                    && context.Request?.ClientId is { } clientId
+                    && clientsById.TryGetValue(clientId, out var client)
+                    && client.ExtraIdTokenAudience is { } other)
+                {
+                    idToken.SetAudiences(clientId, other);
+                    idToken.SetClaim("azp", other);
+                }
+
+                return default;
+            })
+            .SetOrder(OpenIddictServerHandlers.GenerateIdentityToken.Descriptor.Order - 1));
 
         // Server-wide default (15 minutes) — individual clients can override this on their own
         // issued tokens via ClaimsIdentity.SetAccessTokenLifetime at sign-in time (see

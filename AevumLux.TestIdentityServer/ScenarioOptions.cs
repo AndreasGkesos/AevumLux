@@ -64,6 +64,12 @@ public sealed class ScenarioClient
     public bool ShowErrorPage { get; set; }
 
     /// <summary>
+    /// When set, this client's ID tokens also name this other application in aud, and in azp say
+    /// they were issued to it. A correct client rejects them.
+    /// </summary>
+    public string? ExtraIdTokenAudience { get; set; }
+
+    /// <summary>
     /// Fixed test username shown/required on the login page rendered by /connect/authorize
     /// and /connect/verify. Set for any scenario whose flow involves a browser login step
     /// (authorization_code, implicit, device_code) so the login feels like an actual step

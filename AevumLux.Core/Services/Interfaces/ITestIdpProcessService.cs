@@ -21,6 +21,12 @@ public enum TestIdpStatus
     /// <summary>The IdP process is running and serving requests.</summary>
     Running,
 
+    /// <summary>
+    /// Something is serving an IdP at <see cref="ITestIdpProcessService.LocalUrl"/> that this app
+    /// didn't start (e.g. run.bat or Visual Studio), so the app can use it but not stop it.
+    /// </summary>
+    RunningExternally,
+
     /// <summary>The IdP process is being stopped by the app.</summary>
     Stopping,
 
@@ -58,7 +64,14 @@ public interface ITestIdpProcessService : IDisposable
     /// </summary>
     Task EnsurePublishedAsync();
 
-    /// <summary>Starts the IdP process. No-op if already running or starting.</summary>
+    /// <summary>
+    /// Probes <see cref="LocalUrl"/> and moves between the idle states and
+    /// <see cref="TestIdpStatus.RunningExternally"/> accordingly. Does nothing while this app's own
+    /// process is starting, running or stopping.
+    /// </summary>
+    Task RefreshAsync();
+
+    /// <summary>Starts the IdP process. No-op if already running or starting, here or externally.</summary>
     Task StartAsync();
 
     /// <summary>Stops the IdP process by killing its process tree. No-op if not running.</summary>

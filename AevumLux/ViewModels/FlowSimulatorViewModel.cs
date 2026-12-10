@@ -162,9 +162,17 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         IssuerUrl.Contains(_testIdp.LocalUrl, StringComparison.OrdinalIgnoreCase);
 
     private void RefreshTestIdpNeedsStart() =>
-        TestIdpNeedsStart = TargetsLocalTestIdp() && _testIdp.Status is not TestIdpStatus.Running;
+        TestIdpNeedsStart = TargetsLocalTestIdp() &&
+            _testIdp.Status is not (TestIdpStatus.Running or TestIdpStatus.RunningExternally);
 
-    partial void OnIssuerUrlChanged(string value) => RefreshTestIdpNeedsStart();
+    partial void OnIssuerUrlChanged(string value)
+    {
+        RefreshTestIdpNeedsStart();
+
+        // The IdP may have been started (or stopped) outside the app.
+        if (TargetsLocalTestIdp())
+            _ = _testIdp.RefreshAsync();
+    }
 
     [RelayCommand]
     private Task StartTestIdp() => _testIdp.StartAsync();
@@ -217,6 +225,9 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
 
         try
         {
+            if (TargetsLocalTestIdp())
+                await _testIdp.RefreshAsync();
+
             // Built fresh from the editable fields every run — whether they came from picking
             // a scenario provider (autofill) or were hand-typed against any other IdP, real or
             // local. Flow Simulator never depends on a saved OidcProvider to function.

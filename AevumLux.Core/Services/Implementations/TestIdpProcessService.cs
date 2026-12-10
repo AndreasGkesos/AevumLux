@@ -16,6 +16,8 @@ public sealed class TestIdpProcessService : ITestIdpProcessService
     private const string LocalUrlValue = "http://localhost:7087";
     private const string SourceProjectRelativePath = @"..\..\..\..\..\AevumLux.TestIdentityServer\AevumLux.TestIdentityServer.csproj";
 
+    private static readonly HttpClient ProbeClient = new() { Timeout = TimeSpan.FromSeconds(2) };
+
     private readonly object _lock = new();
     private Process? _process;
     private TestIdpStatus _status;
@@ -100,17 +102,53 @@ public sealed class TestIdpProcessService : ITestIdpProcessService
         }
     }
 
-    public Task StartAsync()
+    public async Task RefreshAsync()
     {
+        if (!IsIdle(Status)) return;
+
+        var reachable = await IsReachableAsync();
+
+        // Re-check: our own process may have been started while the probe was in flight.
+        var status = Status;
+        if (!IsIdle(status)) return;
+
+        if (reachable)
+            Status = TestIdpStatus.RunningExternally;
+        else if (status == TestIdpStatus.RunningExternally)
+            Status = File.Exists(ExecutablePath) ? TestIdpStatus.Stopped : TestIdpStatus.NotFound;
+    }
+
+    private static bool IsIdle(TestIdpStatus status) => status is TestIdpStatus.Stopped
+        or TestIdpStatus.NotFound or TestIdpStatus.Failed or TestIdpStatus.PublishFailed
+        or TestIdpStatus.RunningExternally;
+
+    private static async Task<bool> IsReachableAsync()
+    {
+        try
+        {
+            using var response = await ProbeClient.GetAsync($"{LocalUrlValue}/.well-known/openid-configuration");
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
+    public async Task StartAsync()
+    {
+        // Starting a second copy would only fail on the busy port.
+        await RefreshAsync();
+
         lock (_lock)
         {
-            if (_status is TestIdpStatus.Running or TestIdpStatus.Starting)
-                return Task.CompletedTask;
+            if (_status is TestIdpStatus.Running or TestIdpStatus.Starting or TestIdpStatus.RunningExternally)
+                return;
 
             if (!File.Exists(ExecutablePath))
             {
                 Status = TestIdpStatus.NotFound;
-                return Task.CompletedTask;
+                return;
             }
         }
 
@@ -149,7 +187,6 @@ public sealed class TestIdpProcessService : ITestIdpProcessService
         process.BeginErrorReadLine();
 
         Status = TestIdpStatus.Running;
-        return Task.CompletedTask;
     }
 
     public void Stop()

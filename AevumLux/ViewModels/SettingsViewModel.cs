@@ -53,6 +53,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         _testIdp.StatusChanged += HandleTestIdpStatusChanged;
         _testIdp.LogLineReceived += HandleTestIdpLogLineReceived;
+        _ = _testIdp.RefreshAsync();
 
         _initialized = true;
     }

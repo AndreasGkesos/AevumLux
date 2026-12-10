@@ -165,7 +165,7 @@ public sealed class TestIdpStatusToBrushConverter : IValueConverter
     public object Convert(object value, Type targetType, object parameter, string language) =>
         value switch
         {
-            TestIdpStatus.Running => new SolidColorBrush(Colors.LimeGreen),
+            TestIdpStatus.Running or TestIdpStatus.RunningExternally => new SolidColorBrush(Colors.LimeGreen),
             TestIdpStatus.Starting or TestIdpStatus.Stopping or TestIdpStatus.Publishing => new SolidColorBrush(Colors.Orange),
             TestIdpStatus.Failed or TestIdpStatus.PublishFailed => new SolidColorBrush(Colors.Red),
             _ => new SolidColorBrush(Colors.Gray),
@@ -187,6 +187,7 @@ public sealed class TestIdpStatusToTextConverter : IValueConverter
             TestIdpStatus.Stopped => "Stopped",
             TestIdpStatus.Starting => "Starting…",
             TestIdpStatus.Running => "Running",
+            TestIdpStatus.RunningExternally => "Running — started outside the app, so stop it where you started it",
             TestIdpStatus.Stopping => "Stopping…",
             TestIdpStatus.Failed => "Stopped unexpectedly",
             _ => "Unknown",
@@ -200,7 +201,7 @@ public sealed class TestIdpStatusToTextConverter : IValueConverter
 public sealed class TestIdpRunningToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is TestIdpStatus.Running ? Visibility.Visible : Visibility.Collapsed;
+        value is TestIdpStatus.Running or TestIdpStatus.RunningExternally ? Visibility.Visible : Visibility.Collapsed;
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
         throw new NotSupportedException();

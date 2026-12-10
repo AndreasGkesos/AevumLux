@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Text.Json.Serialization;
 
 namespace AevumLux.Core.Models;
@@ -85,6 +86,11 @@ public sealed class DiscoveryDocument
             requested = requested[..wellKnown];
 
         if (Issuer is null || string.Equals(Issuer.TrimEnd('/'), requested.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        // Microsoft Entra's shared endpoints (common, organizations) publish a template.
+        var pattern = "^" + Regex.Escape(Issuer.TrimEnd('/')).Replace(Regex.Escape("{tenantid}"), "[^/]+") + "$";
+        if (Issuer.Contains("{tenantid}") && Regex.IsMatch(requested.TrimEnd('/'), pattern, RegexOptions.IgnoreCase))
             return null;
 
         return $"The discovery document names the issuer '{Issuer}', not '{requested}'. A real client should reject this: check you have the right issuer URL.";

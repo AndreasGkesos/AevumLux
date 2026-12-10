@@ -95,8 +95,14 @@ public sealed class TokenValidationService : ITokenValidationService
             result.Checks.Add(Failed("Not Before", "The token is not used before its nbf claim.", $"The token is not valid before {jwt.ValidFrom:u}."));
 
         const string issuer = "The token issuer matches the expected issuer.";
+        // Microsoft Entra's shared endpoints publish "{tenantid}" for the client to fill from the token.
+        var tenant = jwt.Claims.FirstOrDefault(c => c.Type == "tid")?.Value;
+        var isTemplate = expectedIssuer.Contains("{tenantid}") && Guid.TryParse(tenant, out _);
+        if (isTemplate)
+            expectedIssuer = expectedIssuer.Replace("{tenantid}", tenant);
+
         if (string.Equals(jwt.Issuer, expectedIssuer, StringComparison.Ordinal))
-            result.Checks.Add(Passed("Issuer", issuer, jwt.Issuer, expectedIssuer));
+            result.Checks.Add(Passed("Issuer", isTemplate ? $"{issuer} {{tenantid}} was filled from the token's tid ({tenant}), which accepts any tenant: your app should also check that this tenant is one you allow." : issuer, jwt.Issuer, expectedIssuer));
         else
             result.Checks.Add(Failed("Issuer", issuer, $"The token's issuer is '{jwt.Issuer}'." + TrailingSlashHint(rawToken, expectedIssuer, handler), expectedIssuer: expectedIssuer));
 
@@ -219,6 +225,9 @@ public sealed class TokenValidationService : ITokenValidationService
     private static string TrailingSlashHint(string rawToken, string expectedIssuer, JwtSecurityTokenHandler handler)
     {
         var tokenIssuer = handler.ReadJwtToken(rawToken).Issuer;
+        if (expectedIssuer.Contains("login.microsoftonline.com/common") || expectedIssuer.Contains("login.microsoftonline.com/organizations"))
+            return " Hint: for Microsoft Entra's shared endpoints, enter the issuer exactly as the discovery document shows it, with {tenantid} in it.";
+
         if (string.IsNullOrEmpty(tokenIssuer) ||
             !string.Equals(tokenIssuer.TrimEnd('/'), expectedIssuer.TrimEnd('/'), StringComparison.Ordinal))
             return string.Empty;

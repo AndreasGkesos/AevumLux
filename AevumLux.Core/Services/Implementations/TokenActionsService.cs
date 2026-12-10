@@ -148,7 +148,7 @@ public sealed class TokenActionsService : ITokenActionsService
 
     private static string Guidance(TokenAction action) => action switch
     {
-        TokenAction.UserInfo => "You need: userinfo_endpoint (from discovery) and an access token requested with openid.\nDo: GET it with 'Authorization: Bearer <access_token>'. Check that sub matches the sub in your ID token before using the claims.",
+        TokenAction.UserInfo => "You need: userinfo_endpoint (from discovery) and an access token requested with openid.\nDo: GET it with 'Authorization: Bearer <access_token>'. Check that sub matches the sub in your ID token before using the claims.\nMicrosoft Entra ID: UserInfo belongs to Microsoft Graph and needs a Graph access token, so a token requested for your own API is refused.",
         TokenAction.Introspect => "You need: introspection_endpoint, the token, and your API's or client's own credentials.\nDo: POST token=... from a server, never from a browser. Treat anything but active=true as not valid. APIs use this for opaque tokens; JWTs are normally checked locally.",
         _ => "You need: revocation_endpoint, the token and your client_id (plus the secret for a confidential client).\nDo: POST token=... when the user signs out, starting with the refresh token. Then delete your own copy and end your session too.",
     };

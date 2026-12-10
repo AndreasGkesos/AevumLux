@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AevumLux.Core.Helpers;
 using AevumLux.Core.Models;
 using AevumLux.Core.Services.Interfaces;
@@ -108,13 +109,42 @@ public sealed class TokenActionsService : ITokenActionsService
     private static string Explain(TokenAction action, bool succeeded, string body) => (action, succeeded) switch
     {
         (TokenAction.UserInfo, true) => "These are the claims the provider releases about this user for the scopes in the token. They can differ from what the tokens themselves carry.",
-        (TokenAction.UserInfo, false) => "The provider refused. The access token must be unexpired, issued by this provider, and requested with the openid scope.",
         (TokenAction.Introspect, true) when IsActive(body) => "The token is active.",
         (TokenAction.Introspect, true) => "The token is not active: expired, revoked, unknown, or not one this client may ask about. This is a normal answer, not an error.",
-        (TokenAction.Introspect, false) => "The provider refused the caller. Introspection usually needs a confidential client with its secret.",
         (TokenAction.Revoke, true) => "Accepted. A provider answers the same way for a token it doesn't know, so use Introspect to confirm. A self-contained JWT access token may still be accepted by APIs until it expires.",
-        _ => "The provider refused. Check that this client is the one the token was issued to, and whether it needs a secret.",
+        _ => ExplainRefusal(body),
     };
+
+    // The reason comes from the provider's error code, so one kind of refusal isn't explained as another.
+    private static string ExplainRefusal(string body) => ErrorCode(body) switch
+    {
+        "invalid_client" => "The provider could not authenticate this client. Check the Client ID and secret, and whether the secret belongs in the body or in a header.",
+        "unauthorized_client" or "access_denied" => "The provider knows this client but does not allow it to make this call, or not for this token.",
+        "unsupported_token_type" => "The provider does not handle this kind of token here. These calls are for access and refresh tokens, not ID tokens.",
+        "invalid_token" => "The token was not accepted: expired, revoked, damaged or not issued by this provider.",
+        "insufficient_scope" => "The token is valid but lacks a scope this call needs. UserInfo needs an access token requested with openid.",
+        "invalid_request" => "The provider could not accept the request. Its error_description below says what is wrong or missing.",
+        _ => "The provider refused. Its response below gives the reason.",
+    };
+
+    // The code is in the JSON body, or for a bearer token in the WWW-Authenticate text.
+    private static string? ErrorCode(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("error", out var error)
+                && error.ValueKind == JsonValueKind.String
+                    ? error.GetString()
+                    : null;
+        }
+        catch (JsonException)
+        {
+            var match = Regex.Match(body, "error=\"([^\"]+)\"");
+            return match.Success ? match.Groups[1].Value : null;
+        }
+    }
 
     private static string Guidance(TokenAction action) => action switch
     {

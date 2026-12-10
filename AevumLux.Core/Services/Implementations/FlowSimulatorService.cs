@@ -128,7 +128,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         yield return authorizeRequestStep;
 
-        var authorizeUrl = BuildAuthorizeUrl(discovery.AuthorizationEndpoint!, provider, state, codeChallenge, nonce);
+        var signInExtras = ExtraParameters.Parse(provider.SignInParameters);
+        var authorizeUrl = AddToQuery(BuildAuthorizeUrl(discovery.AuthorizationEndpoint!, provider, state, codeChallenge, nonce), signInExtras);
         authorizeRequestStep.Request = new HttpRequestDetail
         {
             Method = "GET",
@@ -143,6 +144,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 Explain("code_challenge", codeChallenge),
                 Explain("code_challenge_method", "S256"),
                 .. nonce is null ? Array.Empty<ParameterExplanation>() : [Explain("nonce", nonce)],
+                .. signInExtras.Select(ExplainExtra),
             ],
         };
 
@@ -746,6 +748,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         var hasSecret = !string.IsNullOrWhiteSpace(rawClientSecret);
         if (hasSecret)
             deviceFormValues["client_secret"] = rawClientSecret;
+        var signInExtras = ExtraParameters.Parse(provider.SignInParameters);
+        foreach (var (name, value) in signInExtras)
+            deviceFormValues[name] = value;
         var deviceAuthorizationHeader = TakeBasicAuthorization(provider, deviceFormValues);
 
         deviceRequestStep.Request = new HttpRequestDetail
@@ -761,6 +766,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 .. string.IsNullOrWhiteSpace(provider.Scopes)
                     ? Array.Empty<ParameterExplanation>()
                     : [Explain("scope", provider.Scopes)],
+                .. signInExtras.Select(ExplainExtra),
             ],
         };
 
@@ -915,6 +921,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
         if (hasSecret)
             pollFormValues["client_secret"] = rawClientSecret;
+        var tokenExtras = ExtraParameters.Parse(provider.TokenParameters);
+        foreach (var (name, value) in tokenExtras)
+            pollFormValues[name] = value;
         var pollAuthorizationHeader = TakeBasicAuthorization(provider, pollFormValues);
 
         // A real client polls until the code expires. The simulator stops sooner, because
@@ -952,6 +961,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                         Explain("device_code", deviceCode ?? string.Empty),
                         Explain("client_id", provider.ClientId),
                         .. hasSecret ? [Explain("client_secret", rawClientSecret)] : Array.Empty<ParameterExplanation>(),
+                        .. tokenExtras.Select(ExplainExtra),
                     ],
                 },
             };
@@ -1161,7 +1171,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         yield return authorizeRequestStep;
 
-        var authorizeUrl = BuildImplicitAuthorizeUrl(discovery.AuthorizationEndpoint!, provider, state);
+        var signInExtras = ExtraParameters.Parse(provider.SignInParameters);
+        var authorizeUrl = AddToQuery(BuildImplicitAuthorizeUrl(discovery.AuthorizationEndpoint!, provider, state), signInExtras);
         authorizeRequestStep.Request = new HttpRequestDetail
         {
             Method = "GET",
@@ -1173,6 +1184,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 Explain("redirect_uri", provider.RedirectUri),
                 Explain("scope", provider.Scopes),
                 Explain("state", state),
+                .. signInExtras.Select(ExplainExtra),
             ],
         };
 
@@ -1514,6 +1526,26 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         yield return responseStep;
     }
 
+    private static Uri AddToQuery(Uri url, IReadOnlyList<(string Name, string Value)> extras)
+    {
+        if (extras.Count == 0)
+            return url;
+
+        var uriBuilder = new UriBuilder(url);
+        var query = HttpUtility.ParseQueryString(uriBuilder.Query);
+        foreach (var (name, value) in extras)
+            query[name] = value;
+        uriBuilder.Query = query.ToString();
+        return uriBuilder.Uri;
+    }
+
+    private static ParameterExplanation ExplainExtra((string Name, string Value) extra) => new()
+    {
+        Name = extra.Name,
+        Value = extra.Value,
+        Explanation = "Extra parameter you added. The provider defines what it does, so your own app must send it in this request too.",
+    };
+
     private static Uri BuildImplicitAuthorizeUrl(string authorizationEndpoint, OidcProvider provider, string state)
     {
         var uriBuilder = new UriBuilder(authorizationEndpoint);
@@ -1558,6 +1590,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         CancellationToken cancellationToken,
         List<ParameterExplanation>? parameters = null)
     {
+        var tokenExtras = ExtraParameters.Parse(provider.TokenParameters);
+        foreach (var (name, value) in tokenExtras)
+            formValues[name] = value;
         var authorization = TakeBasicAuthorization(provider, formValues);
         step.Request = new HttpRequestDetail
         {
@@ -1565,7 +1600,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             Url = tokenEndpoint,
             Headers = new Dictionary<string, string> { ["Content-Type"] = "application/x-www-form-urlencoded" },
             Body = string.Join("&", formValues.Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value)}")),
-            Parameters = parameters ?? [],
+            Parameters = [.. parameters ?? [], .. tokenExtras.Select(ExplainExtra)],
         };
         ShowBasicAuthorization(step.Request, authorization);
 

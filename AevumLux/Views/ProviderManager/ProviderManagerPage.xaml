@@ -173,6 +173,26 @@
                         Text="{x:Bind ViewModel.EditorScopes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         PlaceholderText="openid profile email" />
 
+                    <TextBox
+                        Header="Extra parameters for /authorize or device authorization (optional)"
+                        Text="{x:Bind ViewModel.EditorSignInParameters, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        PlaceholderText="one name=value per line, e.g. access_type=offline"
+                        AcceptsReturn="True"
+                        TextWrapping="Wrap"
+                        MinHeight="90"
+                        MaxHeight="160"
+                        ScrollViewer.VerticalScrollBarVisibility="Auto" />
+
+                    <TextBox
+                        Header="Extra parameters for /token (optional)"
+                        Text="{x:Bind ViewModel.EditorTokenParameters, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        PlaceholderText="one name=value per line, e.g. audience=https://my-api"
+                        AcceptsReturn="True"
+                        TextWrapping="Wrap"
+                        MinHeight="90"
+                        MaxHeight="160"
+                        ScrollViewer.VerticalScrollBarVisibility="Auto" />
+
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button
                             Content="Save"

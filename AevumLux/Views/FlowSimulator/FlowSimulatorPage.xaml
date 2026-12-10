@@ -59,143 +59,204 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
 
-                        <TextBox
-                            Header="Issuer URL"
-                            Text="{x:Bind ViewModel.IssuerUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            PlaceholderText="https://your-idp.example.com" />
+                        <SelectorBar SelectionChanged="SetupTabs_SelectionChanged">
+                            <SelectorBarItem Text="Connection" IsSelected="True" />
+                            <SelectorBarItem x:Name="ExtraTabItem" Text="{x:Bind ViewModel.ExtraTabTitle, Mode=OneWay}" />
+                        </SelectorBar>
 
-                        <TextBox
-                            Header="Client ID"
-                            Text="{x:Bind ViewModel.ClientId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <StackPanel x:Name="ConnectionTab" Spacing="10">
+                            <TextBox
+                                Header="Issuer URL"
+                                Text="{x:Bind ViewModel.IssuerUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="https://your-idp.example.com" />
 
-                        <TextBox
-                            Header="Redirect URI"
-                            Text="{x:Bind ViewModel.RedirectUri, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, Converter={StaticResource FlowUsesRedirectUriToVisibilityConverter}}" />
+                            <TextBox
+                                Header="Client ID"
+                                Text="{x:Bind ViewModel.ClientId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                        <TextBox
-                            Header="Scope"
-                            Text="{x:Bind ViewModel.Scope, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            PlaceholderText="e.g. api, or openid profile email" />
+                            <TextBox
+                                Header="Redirect URI"
+                                Text="{x:Bind ViewModel.RedirectUri, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, Converter={StaticResource FlowUsesRedirectUriToVisibilityConverter}}" />
 
-                        <TextBox
-                            Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=ClientCredentials, Converter={StaticResource FlowTypeToVisibilityConverter}}">
-                            <TextBox.Header>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Client Secret" />
-                                    <TextBlock
-                                        Text=" (not persisted — see SCENARIOS.md for scenario provider values; leave blank for public clients)"
-                                        Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                </StackPanel>
-                            </TextBox.Header>
-                        </TextBox>
+                            <TextBox
+                                Header="Scope"
+                                Text="{x:Bind ViewModel.Scope, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="e.g. api, or openid profile email" />
 
-                        <TextBox
-                            Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=AuthorizationCodePkce, Converter={StaticResource FlowTypeToVisibilityConverter}}">
-                            <TextBox.Header>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Client Secret" />
-                                    <TextBlock
-                                        Text=" (confidential clients only — leave blank for public clients)"
-                                        Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                </StackPanel>
-                            </TextBox.Header>
-                        </TextBox>
+                            <TextBox
+                                Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=ClientCredentials, Converter={StaticResource FlowTypeToVisibilityConverter}}">
+                                <TextBox.Header>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Client Secret" />
+                                        <TextBlock
+                                            Text=" (not persisted — see SCENARIOS.md for scenario provider values; leave blank for public clients)"
+                                            Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    </StackPanel>
+                                </TextBox.Header>
+                            </TextBox>
 
-                        <TextBox
-                            Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=DeviceCode, Converter={StaticResource FlowTypeToVisibilityConverter}}">
-                            <TextBox.Header>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Client Secret" />
-                                    <TextBlock
-                                        Text=" (rarely needed — leave blank unless your provider requires it, as Google does)"
-                                        Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                </StackPanel>
-                            </TextBox.Header>
-                        </TextBox>
+                            <TextBox
+                                Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=AuthorizationCodePkce, Converter={StaticResource FlowTypeToVisibilityConverter}}">
+                                <TextBox.Header>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Client Secret" />
+                                        <TextBlock
+                                            Text=" (confidential clients only — leave blank for public clients)"
+                                            Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    </StackPanel>
+                                </TextBox.Header>
+                            </TextBox>
 
-                        <CheckBox
-                            Content="Send the client secret in an Authorization header (some providers require this)"
-                            IsChecked="{x:Bind ViewModel.SecretInHeader, Mode=TwoWay}"
-                            Visibility="{x:Bind ViewModel.ShowSecretOptions, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <TextBox
+                                Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=DeviceCode, Converter={StaticResource FlowTypeToVisibilityConverter}}">
+                                <TextBox.Header>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Client Secret" />
+                                        <TextBlock
+                                            Text=" (rarely needed — leave blank unless your provider requires it, as Google does)"
+                                            Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    </StackPanel>
+                                </TextBox.Header>
+                            </TextBox>
 
-                        <TextBox
-                            Header="Refresh Token"
-                            Text="{x:Bind ViewModel.RefreshTokenInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            PlaceholderText="Paste a refresh_token from a previous Authorization Code run"
-                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=RefreshToken, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
+                            <CheckBox
+                                Content="Send the client secret in an Authorization header (some providers require this)"
+                                IsChecked="{x:Bind ViewModel.SecretInHeader, Mode=TwoWay}"
+                                Visibility="{x:Bind ViewModel.ShowSecretOptions, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                        <TextBox
-                            Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=RefreshToken, Converter={StaticResource FlowTypeToVisibilityConverter}}">
-                            <TextBox.Header>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Client Secret" />
-                                    <TextBlock
-                                        Text=" (optional — only if this refresh client is confidential)"
-                                        Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                </StackPanel>
-                            </TextBox.Header>
-                        </TextBox>
+                            <TextBox
+                                Header="Refresh Token"
+                                Text="{x:Bind ViewModel.RefreshTokenInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="Paste a refresh_token from a previous Authorization Code run"
+                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=RefreshToken, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
 
-                        <TextBox
-                            Header="Username"
-                            Text="{x:Bind ViewModel.Username, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            PlaceholderText="test-user (see SCENARIOS.md for the ropc- scenario's fixed test credentials)"
-                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=ResourceOwnerPassword, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
+                            <TextBox
+                                Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=RefreshToken, Converter={StaticResource FlowTypeToVisibilityConverter}}">
+                                <TextBox.Header>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Client Secret" />
+                                        <TextBlock
+                                            Text=" (optional — only if this refresh client is confidential)"
+                                            Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    </StackPanel>
+                                </TextBox.Header>
+                            </TextBox>
 
-                        <PasswordBox
-                            Header="Password"
-                            Password="{x:Bind ViewModel.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            PlaceholderText="test-password"
-                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=ResourceOwnerPassword, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
-
-                        <TextBox
-                            Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=ResourceOwnerPassword, Converter={StaticResource FlowTypeToVisibilityConverter}}">
-                            <TextBox.Header>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Client Secret" />
-                                    <TextBlock
-                                        Text=" (leave blank for public clients)"
-                                        Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                </StackPanel>
-                            </TextBox.Header>
-                        </TextBox>
-
-                        <StackPanel Spacing="10" Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <TextBlock
-                                Text="Authorization Code + PKCE opens a real sign-in popup — type in the scenario's test credentials from SCENARIOS.md to continue."
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Opacity="0.6"
-                                TextWrapping="Wrap"
-                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=AuthorizationCodePkce, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
-
-                            <TextBlock
-                                Text="Device Code shows a user_code and opens a real sign-in popup on the verification URL — type in the scenario's test credentials from SCENARIOS.md, then the poll step picks up the approval within a couple of attempts."
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Opacity="0.6"
-                                TextWrapping="Wrap"
-                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=DeviceCode, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
-
-                            <InfoBar
-                                IsOpen="True"
-                                IsClosable="False"
-                                Severity="Warning"
-                                Title="Deprecated pattern"
-                                Message="This flow is real and will make a real call, but it demonstrates an anti-pattern that OAuth 2.1 and modern identity providers have moved away from. See the warning on the resulting step below for specifics."
-                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=Implicit, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
-
-                            <InfoBar
-                                IsOpen="True"
-                                IsClosable="False"
-                                Severity="Warning"
-                                Title="Deprecated pattern"
-                                Message="This flow is real and will make a real call, but it demonstrates an anti-pattern that OAuth 2.1 and modern identity providers have moved away from. See the warning on the resulting step below for specifics."
+                            <TextBox
+                                Header="Username"
+                                Text="{x:Bind ViewModel.Username, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="test-user (see SCENARIOS.md for the ropc- scenario's fixed test credentials)"
                                 Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=ResourceOwnerPassword, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
+
+                            <PasswordBox
+                                Header="Password"
+                                Password="{x:Bind ViewModel.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="test-password"
+                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=ResourceOwnerPassword, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
+
+                            <TextBox
+                                Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=ResourceOwnerPassword, Converter={StaticResource FlowTypeToVisibilityConverter}}">
+                                <TextBox.Header>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Client Secret" />
+                                        <TextBlock
+                                            Text=" (leave blank for public clients)"
+                                            Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    </StackPanel>
+                                </TextBox.Header>
+                            </TextBox>
+
+                            <StackPanel Spacing="10" Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock
+                                    Text="Authorization Code + PKCE opens a real sign-in popup — type in the scenario's test credentials from SCENARIOS.md to continue."
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Opacity="0.6"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=AuthorizationCodePkce, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
+
+                                <TextBlock
+                                    Text="Device Code shows a user_code and opens a real sign-in popup on the verification URL — type in the scenario's test credentials from SCENARIOS.md, then the poll step picks up the approval within a couple of attempts."
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Opacity="0.6"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=DeviceCode, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
+
+                                <InfoBar
+                                    IsOpen="True"
+                                    IsClosable="False"
+                                    Severity="Warning"
+                                    Title="Deprecated pattern"
+                                    Message="This flow is real and will make a real call, but it demonstrates an anti-pattern that OAuth 2.1 and modern identity providers have moved away from. See the warning on the resulting step below for specifics."
+                                    Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=Implicit, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
+
+                                <InfoBar
+                                    IsOpen="True"
+                                    IsClosable="False"
+                                    Severity="Warning"
+                                    Title="Deprecated pattern"
+                                    Message="This flow is real and will make a real call, but it demonstrates an anti-pattern that OAuth 2.1 and modern identity providers have moved away from. See the warning on the resulting step below for specifics."
+                                    Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=ResourceOwnerPassword, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel x:Name="ExtraTab" Spacing="10" Visibility="Collapsed">
+                            <TextBlock
+                                Text="The standard defines the basic parameters, which the app already sends. Providers may accept or require more of their own. Type them here to send them, and send the same ones from your own app."
+                                TextWrapping="Wrap" />
+                            <TextBox
+                                Header="{x:Bind ViewModel.SignInParametersHeader, Mode=OneWay}"
+                                Text="{x:Bind ViewModel.SignInParameters, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="prompt=login"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                MinHeight="90"
+                                MaxHeight="160"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                Visibility="{x:Bind ViewModel.ShowSignInParameters, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                            <TextBox
+                                Header="Extra parameters for the token request, to /token (optional, one name=value per line)"
+                                Text="{x:Bind ViewModel.TokenParameters, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="audience=https://my-api"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                MinHeight="90"
+                                MaxHeight="160"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                Visibility="{x:Bind ViewModel.ShowTokenParameters, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                            <TextBlock Text="Common examples" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Auth0" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                                    <TextBlock Text="audience=https://your-api" FontFamily="Cascadia Code, Consolas, Courier New" FontSize="12" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                    <TextBlock Text="Sign-in box for a user login, token box for Client Credentials. Without it you get an opaque access token that your API cannot read." Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Google" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                                    <TextBlock Text="access_type=offline" FontFamily="Cascadia Code, Consolas, Courier New" FontSize="12" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                    <TextBlock Text="Sign-in box. Needed to get a refresh token. Add prompt=consent if you have signed in before and none comes back." Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Microsoft Entra ID" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                                    <TextBlock Text="prompt=select_account" FontFamily="Cascadia Code, Consolas, Courier New" FontSize="12" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                    <TextBlock Text="Sign-in box. Lets the user pick the account. Entra names your API in the Scope field, not in an audience parameter." Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Any OpenID Connect provider" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                                    <TextBlock Text="prompt=login    login_hint=user@example.com" FontFamily="Cascadia Code, Consolas, Courier New" FontSize="12" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                    <TextBlock Text="Sign-in box. Ask for the password again, or prefill the username." Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" TextWrapping="Wrap" />
+                                </StackPanel>
+                            <TextBlock
+                                Text="Providers change these, so check your provider's documentation. A parameter inside an /authorize address belongs in the sign-in box; one inside a POST to the token endpoint belongs in the token box."
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Opacity="0.6"
+                                TextWrapping="Wrap" />
                         </StackPanel>
 
                         <Button

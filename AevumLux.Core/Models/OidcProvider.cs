@@ -38,6 +38,12 @@ public sealed class OidcProvider
     /// <summary>Gets or sets the space-delimited scopes to request.</summary>
     public string Scopes { get; set; } = "openid profile email";
 
+    /// <summary>Extra parameters for the sign-in or device request, one name=value per line.</summary>
+    public string? SignInParameters { get; set; }
+
+    /// <summary>Extra parameters for token requests, one name=value per line.</summary>
+    public string? TokenParameters { get; set; }
+
     /// <summary>Gets or sets the UTC timestamp when this provider was created.</summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

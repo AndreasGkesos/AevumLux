@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using AevumLux.Core.Helpers;
 using AevumLux.Core.Models;
 using AevumLux.Core.Repositories.Interfaces;
 using AevumLux.Core.Services.Implementations;
@@ -51,6 +52,10 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowSecretOptions))]
+    [NotifyPropertyChangedFor(nameof(ShowSignInParameters))]
+    [NotifyPropertyChangedFor(nameof(ShowTokenParameters))]
+    [NotifyPropertyChangedFor(nameof(SignInParametersHeader))]
+    [NotifyPropertyChangedFor(nameof(ExtraTabTitle))]
     private SimulatedFlowType _selectedFlow = SimulatedFlowType.ClientCredentials;
 
     /// <summary>
@@ -199,6 +204,9 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
             IssuerUrl = value.IssuerUrl;
             // A secret belongs to one client, and sending it for a public client is an error.
             ClientSecret = string.Empty;
+            // So are extra parameters: another provider's would be wrong here.
+            SignInParameters = value.SignInParameters ?? string.Empty;
+            TokenParameters = value.TokenParameters ?? string.Empty;
             if (!string.IsNullOrWhiteSpace(value.ClientId)) ClientId = value.ClientId;
             if (!string.IsNullOrWhiteSpace(value.RedirectUri)) RedirectUri = value.RedirectUri;
             if (!string.IsNullOrWhiteSpace(value.Scopes)) Scope = value.Scopes;
@@ -212,6 +220,38 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _secretInHeader;
+
+    /// <summary>Provider-specific parameters for the sign-in or device request.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ExtraTabTitle))]
+    private string _signInParameters = string.Empty;
+
+    /// <summary>Provider-specific parameters for token requests.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ExtraTabTitle))]
+    private string _tokenParameters = string.Empty;
+
+    /// <summary>The tab's name, with a count so parameters aren't sent from a tab nobody is looking at.</summary>
+    public string ExtraTabTitle
+    {
+        get
+        {
+            var count = CountLines(ShowSignInParameters ? SignInParameters : null) + CountLines(ShowTokenParameters ? TokenParameters : null);
+            return count == 0 ? "Extra parameters" : $"Extra parameters ({count})";
+        }
+    }
+
+    private static int CountLines(string? text) =>
+        text?.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length ?? 0;
+
+    public bool ShowSignInParameters =>
+        SelectedFlow is SimulatedFlowType.AuthorizationCodePkce or SimulatedFlowType.Implicit or SimulatedFlowType.DeviceCode;
+
+    public bool ShowTokenParameters => SelectedFlow != SimulatedFlowType.Implicit;
+
+    public string SignInParametersHeader => SelectedFlow == SimulatedFlowType.DeviceCode
+        ? "Extra parameters for the device request, to the device authorization endpoint (optional, one name=value per line)"
+        : "Extra parameters for the sign-in request, to /authorize (optional, one name=value per line)";
 
     /// <summary>Something wrong that does not stop the run, such as a mismatched issuer.</summary>
     [ObservableProperty]
@@ -253,7 +293,13 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
                 RedirectUri = RedirectUri.Trim(),
                 Scopes = Scope.Trim(),
                 SecretInHeader = SecretInHeader,
+                SignInParameters = ShowSignInParameters ? SignInParameters : null,
+                TokenParameters = ShowTokenParameters ? TokenParameters : null,
             };
+
+            // Checked before anything is sent, so a typing mistake never reaches the provider.
+            ExtraParameters.Parse(runProvider.SignInParameters);
+            ExtraParameters.Parse(runProvider.TokenParameters);
 
             _logger.LogInformation(
                 "Flow started. FlowType={FlowType} Provider={IssuerUrl}",
@@ -314,6 +360,10 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         {
             ErrorMessage = "Cancelled.";
         }
+        catch (FormatException ex) when (Steps.Count == 0)
+        {
+            ErrorMessage = ex.Message;
+        }
         catch (Exception ex)
         {
             ErrorMessage = $"Unexpected error: {ex.Message}";
@@ -346,6 +396,8 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
             scope = Scope.Trim(),
             clientSecret = usesSecret ? ClientSecret.Trim() : null,
             secretInHeader = usesSecret && SecretInHeader,
+            signInParameters = ShowSignInParameters && !string.IsNullOrWhiteSpace(SignInParameters) ? SignInParameters : null,
+            tokenParameters = ShowTokenParameters && !string.IsNullOrWhiteSpace(TokenParameters) ? TokenParameters : null,
             username = usesPassword ? Username.Trim() : null,
             password = usesPassword ? Password : null,
             refreshToken = SelectedFlow is SimulatedFlowType.RefreshToken ? RefreshTokenInput.Trim() : null,

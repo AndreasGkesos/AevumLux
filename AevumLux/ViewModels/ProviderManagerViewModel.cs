@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using AevumLux.Core.Helpers;
 using AevumLux.Core.Models;
 using AevumLux.Core.Repositories.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -49,6 +50,12 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
     [ObservableProperty]
     private string _editorScopes = string.Empty;
 
+    [ObservableProperty]
+    private string _editorSignInParameters = string.Empty;
+
+    [ObservableProperty]
+    private string _editorTokenParameters = string.Empty;
+
     public bool IsEditing => EditingId is not null;
 
     public ProviderManagerViewModel(IProviderRepository providerRepository, ILogger<ProviderManagerViewModel> logger)
@@ -92,6 +99,8 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
         EditorClientId = string.Empty;
         EditorRedirectUri = string.Empty;
         EditorScopes = string.Empty;
+        EditorSignInParameters = string.Empty;
+        EditorTokenParameters = string.Empty;
         OnPropertyChanged(nameof(IsEditing));
     }
 
@@ -105,6 +114,8 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
         EditorClientId = provider.ClientId ?? string.Empty;
         EditorRedirectUri = provider.RedirectUri ?? string.Empty;
         EditorScopes = provider.Scopes ?? string.Empty;
+        EditorSignInParameters = provider.SignInParameters ?? string.Empty;
+        EditorTokenParameters = provider.TokenParameters ?? string.Empty;
         OnPropertyChanged(nameof(IsEditing));
     }
 
@@ -119,6 +130,17 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
 
         try
         {
+            ExtraParameters.Parse(EditorSignInParameters);
+            ExtraParameters.Parse(EditorTokenParameters);
+        }
+        catch (FormatException ex)
+        {
+            ErrorMessage = ex.Message;
+            return;
+        }
+
+        try
+        {
             var existing = EditingId is not null
                 ? await _providerRepository.GetByIdAsync(EditingId)
                 : null;
@@ -130,6 +152,8 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
             provider.ClientId = EditorClientId.Trim();
             provider.RedirectUri = EditorRedirectUri.Trim();
             provider.Scopes = EditorScopes.Trim();
+            provider.SignInParameters = EditorSignInParameters.Trim();
+            provider.TokenParameters = EditorTokenParameters.Trim();
             provider.UpdatedAt = DateTime.UtcNow;
 
             await _providerRepository.UpsertAsync(provider);

@@ -85,6 +85,19 @@
                 Visibility="{x:Bind ViewModel.HasResult, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                 <StackPanel Spacing="12">
 
+                    <StackPanel Spacing="8">
+                        <InfoBar
+                            IsOpen="True"
+                            IsClosable="False"
+                            Severity="Informational"
+                            Message="Signature not verified. Use Token Validator to check it." />
+                        <InfoBar
+                            IsOpen="{x:Bind ViewModel.SignatureWarning, Mode=OneWay, Converter={StaticResource StringToBoolConverter}}"
+                            IsClosable="False"
+                            Severity="Warning"
+                            Message="{x:Bind ViewModel.SignatureWarning, Mode=OneWay}" />
+                    </StackPanel>
+
                     <!-- Observations -->
                     <Border
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"

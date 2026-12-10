@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using AevumLux.Core.Models;
 using AevumLux.Core.Services.Implementations;
@@ -21,6 +22,20 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
 
     [ObservableProperty]
     private string? _errorMessage;
+
+    /// <summary>The decoded header and payload as formatted JSON.</summary>
+    [ObservableProperty]
+    private string _rawJson = string.Empty;
+
+    private static readonly JsonSerializerOptions RawJsonOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // display only
+    };
+
+    /// <summary>Set when the signature is visibly broken; empty otherwise.</summary>
+    [ObservableProperty]
+    private string _signatureWarning = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
@@ -62,6 +77,8 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
         try
         {
             var info = _jwtService.Decode(token);
+            SignatureWarning = SignatureNotice.For(info);
+            RawJson = JsonSerializer.Serialize(new { header = info.Header, payload = info.Payload }, RawJsonOptions);
 
             PopulateClaims(HeaderClaims, info.Header);
             PopulateClaims(PayloadClaims, info.Payload);
@@ -79,7 +96,12 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
             HasResult = true;
 
             title = $"JWT: {HistoryTitle.ForToken(info)}";
-            result = new { header = info.Header, payload = info.Payload };
+            result = new
+            {
+                header = info.Header,
+                payload = info.Payload,
+                signatureWarning = SignatureWarning.Length > 0 ? SignatureWarning : null,
+            };
 
             _logger.LogInformation(
                 "JWT decoded. TokenType={TokenType} Issuer={Issuer} Expiry={Expiry} ClaimNames={ClaimNames}",

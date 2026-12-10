@@ -23,6 +23,10 @@ public sealed partial class ClaimsInspectorViewModel : ObservableObject
     [ObservableProperty]
     private string? _errorMessage;
 
+    /// <summary>Set when the signature is visibly broken; empty otherwise.</summary>
+    [ObservableProperty]
+    private string _signatureWarning = string.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
     private bool _hasResult;
@@ -62,6 +66,7 @@ public sealed partial class ClaimsInspectorViewModel : ObservableObject
         try
         {
             var info = _jwtService.Decode(token);
+            SignatureWarning = SignatureNotice.For(info);
 
             var rows = info.Payload.Select(kvp => BuildRow(kvp.Key, kvp.Value))
                 .Concat(info.Header.Select(kvp => BuildRow(kvp.Key, kvp.Value)))
@@ -87,7 +92,12 @@ public sealed partial class ClaimsInspectorViewModel : ObservableObject
             HasResult = true;
 
             title = $"Claims: {HistoryTitle.ForToken(info)}";
-            result = new { header = info.Header, payload = info.Payload };
+            result = new
+            {
+                header = info.Header,
+                payload = info.Payload,
+                signatureWarning = SignatureWarning.Length > 0 ? SignatureWarning : null,
+            };
 
             _logger.LogInformation(
                 "Claims inspected. TokenType={TokenType} ClaimCount={ClaimCount}",

@@ -121,8 +121,8 @@
             </Grid>
 
             <!-- Add/edit form -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
             <Border
-                Grid.Column="1"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1"
@@ -153,6 +153,26 @@
                         Text="{x:Bind ViewModel.EditorJwksUri, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         PlaceholderText="http://localhost:7087/.well-known/jwks" />
 
+                    <TextBlock
+                        Text="Flow Simulator (optional): filled in when you pick this provider. The client secret is not saved."
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Opacity="0.5"
+                        TextWrapping="Wrap" />
+
+                    <TextBox
+                        Header="Client ID (optional)"
+                        Text="{x:Bind ViewModel.EditorClientId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <TextBox
+                        Header="Redirect URI (optional)"
+                        Text="{x:Bind ViewModel.EditorRedirectUri, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        PlaceholderText="http://localhost:7890/callback" />
+
+                    <TextBox
+                        Header="Scope (optional)"
+                        Text="{x:Bind ViewModel.EditorScopes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        PlaceholderText="openid profile email" />
+
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button
                             Content="Save"
@@ -169,6 +189,7 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+            </ScrollViewer>
         </Grid>
     </Grid>
 </Page>

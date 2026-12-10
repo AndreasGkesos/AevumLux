@@ -194,10 +194,11 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     {
         if (value is not null)
         {
+            // A saved provider may leave the optional fields empty; keep what is typed then.
             IssuerUrl = value.IssuerUrl;
-            ClientId = value.ClientId;
-            RedirectUri = value.RedirectUri;
-            Scope = value.Scopes;
+            if (!string.IsNullOrWhiteSpace(value.ClientId)) ClientId = value.ClientId;
+            if (!string.IsNullOrWhiteSpace(value.RedirectUri)) RedirectUri = value.RedirectUri;
+            if (!string.IsNullOrWhiteSpace(value.Scopes)) Scope = value.Scopes;
         }
 
         RunCommand.NotifyCanExecuteChanged();

@@ -39,6 +39,16 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
     [ObservableProperty]
     private string _editorJwksUri = string.Empty;
 
+    // Optional, used to fill in Flow Simulator. The client secret is deliberately not stored.
+    [ObservableProperty]
+    private string _editorClientId = string.Empty;
+
+    [ObservableProperty]
+    private string _editorRedirectUri = string.Empty;
+
+    [ObservableProperty]
+    private string _editorScopes = string.Empty;
+
     public bool IsEditing => EditingId is not null;
 
     public ProviderManagerViewModel(IProviderRepository providerRepository, ILogger<ProviderManagerViewModel> logger)
@@ -79,6 +89,9 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
         EditorName = string.Empty;
         EditorIssuerUrl = string.Empty;
         EditorJwksUri = string.Empty;
+        EditorClientId = string.Empty;
+        EditorRedirectUri = string.Empty;
+        EditorScopes = string.Empty;
         OnPropertyChanged(nameof(IsEditing));
     }
 
@@ -89,6 +102,9 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
         EditorName = provider.Name;
         EditorIssuerUrl = provider.IssuerUrl;
         EditorJwksUri = provider.JwksUri ?? string.Empty;
+        EditorClientId = provider.ClientId ?? string.Empty;
+        EditorRedirectUri = provider.RedirectUri ?? string.Empty;
+        EditorScopes = provider.Scopes ?? string.Empty;
         OnPropertyChanged(nameof(IsEditing));
     }
 
@@ -111,6 +127,9 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
             provider.Name = EditorName.Trim();
             provider.IssuerUrl = EditorIssuerUrl.Trim();
             provider.JwksUri = string.IsNullOrWhiteSpace(EditorJwksUri) ? null : EditorJwksUri.Trim();
+            provider.ClientId = EditorClientId.Trim();
+            provider.RedirectUri = EditorRedirectUri.Trim();
+            provider.Scopes = EditorScopes.Trim();
             provider.UpdatedAt = DateTime.UtcNow;
 
             await _providerRepository.UpsertAsync(provider);

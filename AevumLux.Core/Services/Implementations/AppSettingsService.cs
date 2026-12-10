@@ -69,6 +69,6 @@ public sealed class AppSettingsService : IAppSettingsService
 
     private sealed class SettingsData
     {
-        public bool ShowFlowExplanations { get; set; }
+        public bool ShowFlowExplanations { get; set; } = true;
     }
 }

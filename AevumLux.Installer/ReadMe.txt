@@ -2,14 +2,13 @@ AevumLux
 ========
 
 A Windows desktop tool for understanding and debugging OAuth 2.0 / OpenID
-Connect. It's a learning/portfolio project, not a finished product.
+Connect. It's a learning/portfolio project.
 
-The token-inspection tools — JWT Decoder, Token Validator, Claims Inspector,
-JWKS Explorer, Scope Analyser, Token Diff — work against any real
-standards-compliant provider you point them at. Flow Simulator was built and
-tested against the bundled test identity server (installed alongside this
-app, in the TestIdp\ folder), not against real-world providers like Auth0,
-Okta, or Azure AD — expect friction if you try it there.
+JWT Decoder, Token Validator, Token Actions and Token Diff work against any
+standards-compliant provider you point them at. Flow Simulator has been run
+against the bundled test identity server (installed alongside this app, in
+the TestIdp\ folder). It can send the extra parameters real providers ask
+for, but sign-ins against them have not been tried.
 
 
 Trying Flow Simulator
@@ -18,8 +17,8 @@ Trying Flow Simulator
 Flow Simulator needs a running OAuth/OIDC server to actually call. This
 install includes one for exactly that purpose.
 
-- Open the app and go to Settings, then turn on "Show flow explanations" —
-  this reveals a Test Identity Provider section with a status indicator,
+- Open the app and go to Settings. With "Show flow explanations" on (the default),
+  it has a Test Identity Provider section with a status indicator,
   Start/Stop buttons, the local URL it's running on, and a live console log.
 - Click Start, then go to Flow Simulator, pick one of the seeded scenario
   providers from the dropdown, and press Run.
@@ -43,7 +42,7 @@ What each flow demonstrates
 - Device Code — signing in on a device with no easy way to type a password
   (a CLI, a smart TV) by entering a short code on a second device.
 - Implicit (deprecated) — included to show, with a real token, exactly why
-  this flow was removed in OAuth 2.1.
+  the OAuth 2.1 draft drops this flow.
 - ROPC (deprecated) — included to show why collecting a user's raw password
   directly in a client app defeats the point of delegated authorization.
 

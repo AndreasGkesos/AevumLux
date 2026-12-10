@@ -69,7 +69,7 @@
                         <TextBlock Text="What happens" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
                         <StackPanel Spacing="4">
                             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                                1. The app opens the authorization endpoint in a browser, sending a PKCE code_challenge along with the request. The identity provider renders its own real login page in response — the app itself never sees the credentials, only that page.
+                                1. The app opens the authorization endpoint in a browser, sending a PKCE code_challenge along with the request. The identity provider renders its own real login page in response — an app that uses the system browser never sees the credentials. (This simulator uses an embedded popup, which can read them; real apps shouldn't.)
                             </TextBlock>
                             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
                                 2. The user submits their credentials on that page (a normal form POST to the identity provider, not to the app).
@@ -187,7 +187,7 @@
 
                         <TextBlock Text="Why it's discouraged" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
                         <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            The access token travels as part of the redirect URL, after the '#'. That means it can end up in browser history, in Referer headers if the page then loads external resources, and in any logging that captures full URLs — none of which ever see a token in Authorization Code + PKCE, because that flow's token only ever travels in a POST body straight from the app to the token endpoint. There's also no client authentication step here at all. Real IdPs now default this off; the fact that it needs deliberate opt-in per client is itself a sign of where the industry has moved. Authorization Code + PKCE replaces this without giving up anything Implicit could do.
+                            The access token travels as part of the redirect URL, after the '#'. That means it can end up in browser history, can be read by any script running on the redirect page, and can end up in logging that captures full URLs. Authorization Code + PKCE keeps the token out of URLs: it comes back in the response body of a direct POST to the token endpoint. There's also no client authentication step here at all. Real IdPs now default this off; the fact that it needs deliberate opt-in per client is itself a sign of where the industry has moved. Authorization Code + PKCE replaces this without giving up anything Implicit could do.
                         </TextBlock>
 
                         <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
@@ -218,7 +218,7 @@
 
                         <TextBlock Text="Why it's discouraged" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
                         <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            This app — not the identity provider — is the thing that sees the user's actual password, which defeats the entire point of delegated authorization: the IdP exists so client apps never need to touch credentials. Concretely, this breaks multi-factor authentication and federated/SSO login (there's no place for a second factor or a redirect to a corporate IdP in a single password field), and it trains users to type their password into any app that asks — exactly the muscle memory phishing relies on. Authorization Code + PKCE is the replacement: the user authenticates on the identity provider's own page, which the client app never sees the contents of.
+                            This app — not the identity provider — is the thing that sees the user's actual password, which defeats the entire point of delegated authorization: the IdP exists so client apps never need to touch credentials. Concretely, this breaks multi-factor authentication and federated/SSO login (there's no place for a second factor or a redirect to a corporate IdP in a single password field), and it trains users to type their password into any app that asks — exactly the muscle memory phishing relies on. Authorization Code + PKCE is the replacement: the user authenticates on the identity provider's own page, which a client app using the system browser never sees.
                         </TextBlock>
 
                         <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />

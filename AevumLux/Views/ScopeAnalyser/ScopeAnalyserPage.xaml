@@ -16,7 +16,7 @@
         <StackPanel Grid.Row="0" Padding="24,24,24,0" Spacing="2">
             <TextBlock Text="Scope Analyser" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock
-                Text="Understand exactly what each scope in a token grants, and whether the token actually carries the claims it should."
+                Text="Understand exactly what each scope in a token grants, and which related claims the token carries. Profile, email, address and phone claims may come from the UserInfo endpoint instead, so a missing one isn't necessarily a fault."
                 Style="{StaticResource BodyTextBlockStyle}"
                 Opacity="0.6" />
         </StackPanel>

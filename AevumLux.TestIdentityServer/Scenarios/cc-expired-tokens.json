@@ -1,6 +1,6 @@
 {
   "name": "cc-expired-tokens",
-  "description": "Access tokens issued to this client have a 1 second lifetime — the shortest OpenIddict supports (it truncates to whole seconds) — so they are already expired by the time you inspect them in AevumLux. Demonstrates Token Validator's expiry check failing on an otherwise-valid token.",
+  "description": "Access tokens issued to this client have a 1 second lifetime — the shortest OpenIddict supports (it truncates to whole seconds) — so they are already expired by the time you inspect them in AevumLux. Demonstrates Token Validator's expiry check failing on an otherwise-valid token, about 2 minutes after issue because of the allowed clock difference.",
   "clients": [
     {
       "clientId": "cc-expired-tokens",

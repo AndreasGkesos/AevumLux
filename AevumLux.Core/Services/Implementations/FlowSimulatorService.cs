@@ -51,11 +51,11 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         ["user_code"] = "A short, human-typeable code shown to the person, who enters it at the verification URL on a separate device to approve this pending request.",
         ["verification_uri"] = "Where the person goes to sign in and enter the user_code — typically visited on a phone or another computer, not the device that's polling.",
         ["expires_in_device"] = "Seconds until this device_code/user_code pair expires unapproved — after this, AevumLux has to request a new pair and show a new code.",
-        ["username"] = "Typed into the identity provider's own login page, not AevumLux — AevumLux never sees this value, only whether the sign-in ultimately succeeded.",
-        ["password"] = "Typed into the identity provider's own login page. Masked here too — AevumLux has no access to it at any point in this flow.",
+        ["username"] = "Typed into the identity provider's own login page, not an AevumLux field. This simulator's popup is an embedded browser though, so AevumLux can read the value, and shows it in the request below. A real app should open the system browser, where it can't.",
+        ["password"] = "Typed into the identity provider's own login page. Masked in this list, but this simulator's embedded popup can read it, and the raw request body shows it in clear text. A real app using the system browser never sees it.",
         ["carried_forward"] = "Carried forward from the original authorize request so the server can resume it once sign-in succeeds.",
         ["username_ropc"] = "The user's real username, typed into AevumLux's own UI and sent straight to the token endpoint — never to the identity provider's own login page. This is the anti-pattern this flow demonstrates.",
-        ["password_ropc"] = "The user's real password, collected by AevumLux (masked here, but sent in the clear in the actual request body below). Compare to Authorization Code, where the client app never sees this value at all.",
+        ["password_ropc"] = "The user's real password, collected by AevumLux (masked here, but sent in the clear in the actual request body below). Compare to Authorization Code, where an app using the system browser never sees this value at all.",
         ["access_token"] = "The credential AevumLux now uses to call the API on the user's behalf — sent as \"Authorization: Bearer <token>\" on each API request.",
         ["access_token_fragment"] = "The access token itself, sitting right here in the URL fragment — visible in browser history, dev tools, and anywhere else this URL ends up. This is the anti-pattern: compare to Authorization Code, where the token only ever travels in a POST body.",
         ["id_token"] = "An OpenID Connect token describing who the user is (a JWT AevumLux can decode directly) — distinct from the access token, which is what the API checks.",
@@ -196,7 +196,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "User types credentials, client submits them",
-            Explanation = "The person signing in types a username and password into the identity provider's login page (shown in the popup) and submits the form. This is a real POST to the same /connect/authorize URL step 1 GET'd — AevumLux's popup is just hosting the page, not intercepting or reading these values itself.",
+            Explanation = "The person signing in types a username and password into the identity provider's login page (shown in the popup) and submits the form. This is a real POST to the same /connect/authorize URL step 1 GET'd. Because the popup is an embedded browser, AevumLux can read what is submitted and shows it here so you can see the request. That is also why real native apps should use the system browser instead (RFC 8252).",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
         };
@@ -1100,9 +1100,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             DeprecationWarning =
                 "DEPRECATED — removed in OAuth 2.1. The access token below came back as part of the redirect URL " +
                 "(after the '#'), not through a server-to-server exchange. That means it can end up in browser " +
-                "history, in Referer headers if the page then loads external resources, and in any logging that " +
-                "captures full URLs — none of which ever see a token in Authorization Code + PKCE, because that " +
-                "flow's token only ever travels in a POST body straight from the app to the token endpoint. There's " +
+                "history, can be read by any script running on the redirect page, and can end up in logging that " +
+                "captures full URLs. Authorization Code + PKCE keeps the token out of URLs: it comes back in the " +
+                "response body of a direct POST to the token endpoint. There's " +
                 "also no client authentication step here at all. Real IdPs now default this off (some, like this " +
                 "test server's underlying library, technically still support it — the fact that it needs deliberate " +
                 "opt-in per client, as it does here, is itself a sign of where the industry has moved). Use " +
@@ -1209,7 +1209,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 "a corporate IdP in a single password field), and it trains users to type their password into " +
                 "any app that asks, which is exactly the muscle memory phishing relies on. Authorization Code + " +
                 "PKCE is the replacement: the user authenticates on the identity provider's own page, which the " +
-                "client app never sees the contents of.",
+                "client app never sees when it uses the system browser.",
         };
         yield return requestStep;
 
@@ -1353,10 +1353,11 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 PlainEnglishExplanation = string.IsNullOrEmpty(description) ? $"The server rejected the request: {errorCode}" : description,
                 LikelyCauses = errorCode switch
                 {
-                    "invalid_client" => ["Wrong client ID or secret", "Client not registered for this grant type"],
+                    "invalid_client" => ["Wrong client ID or secret", "Client authentication missing or sent the wrong way"],
+                    "unauthorized_client" => ["This client isn't permitted to use this grant type"],
                     "invalid_grant" => ["Authorization code or refresh token already used, expired, or invalid", "PKCE code_verifier doesn't match the original code_challenge"],
                     "invalid_scope" => ["Requested scope isn't allowed for this client"],
-                    "unsupported_grant_type" => ["This client isn't permitted to use this grant type"],
+                    "unsupported_grant_type" => ["The server doesn't support this grant type at all"],
                     _ => ["See error_description for detail"],
                 },
                 ActionableFix = "Check the provider's client registration on the server against the values used here.",

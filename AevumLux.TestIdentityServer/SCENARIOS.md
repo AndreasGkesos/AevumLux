@@ -48,7 +48,7 @@ Machine-to-machine authentication — no user, no browser. A backend service or 
 
 ## cc-expired-tokens
 
-**What it demonstrates:** The server issues access tokens with a 1-second lifetime (the shortest OpenIddict supports). By the time you've copied the token into JWT Decoder or Token Validator, it's already expired — a good way to see the "already expired" and expiry-check-failed paths without waiting around or hand-editing a token's `exp` claim.
+**What it demonstrates:** The server issues access tokens with a 1-second lifetime (the shortest OpenIddict supports). By the time you've copied the token into JWT Decoder or Token Validator, it's already expired — a good way to see the "already expired" and (after about 2 minutes) expiry-check-failed paths without a long wait or hand-editing a token's `exp` claim.
 
 **Client to use in AevumLux:**
 | Field | Value |
@@ -58,7 +58,7 @@ Machine-to-machine authentication — no user, no browser. A backend service or 
 | Client Secret | `expired-tokens-secret` |
 | Scope | `api` |
 
-**Expected result:** `200 OK` with a valid-looking token whose `exp` claim is only ~1 second in the future — likely already expired by the time the response even reaches AevumLux. Token Validator's expiry check fails immediately, and Claims Inspector's Observations panel flags it as "already expired."
+**Expected result:** `200 OK` with a valid-looking token whose `exp` claim is only ~1 second in the future — likely already expired by the time the response even reaches AevumLux. Token Validator's expiry check fails after about 2 minutes (it allows that much clock difference), and Claims Inspector's Observations panel flags it as "already expired."
 
 ---
 
@@ -175,7 +175,7 @@ The authorize redirect returns the access token directly in the URL fragment ins
 
 # ROPC (Resource Owner Password Credentials) — ⚠ Deprecated
 
-The client app collects the user's raw username and password directly (in its own UI) and posts them to the token endpoint — the user never interacts with the identity provider at all. **Dropped in OAuth 2.1.** This defeats the point of delegated authorization: it's incompatible with MFA and federated/SSO login, and trains users to type their password into whatever app asks for it. Authorization Code + PKCE is the replacement — the user authenticates on the identity provider's own page, which the client app never sees the contents of.
+The client app collects the user's raw username and password directly (in its own UI) and posts them to the token endpoint — the user never interacts with the identity provider at all. **Dropped in OAuth 2.1.** This defeats the point of delegated authorization: it's incompatible with MFA and federated/SSO login, and trains users to type their password into whatever app asks for it. Authorization Code + PKCE is the replacement — the user authenticates on the identity provider's own page, which a client app using the system browser never sees.
 
 ## ropc-happy-path
 

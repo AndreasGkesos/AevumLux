@@ -192,6 +192,7 @@ public partial class App : Application
         services.AddSingleton(_ => new LiteDbContext(dbPath));
         services.AddSingleton<IAppSettingsService>(_ => new AppSettingsService(appDataDir));
         services.AddHttpClient<IDiscoveryService, DiscoveryService>();
+        services.AddHttpClient<ITokenActionsService, TokenActionsService>();
         services.AddHttpClient<ITokenValidationService, TokenValidationService>();
     }
 
@@ -217,6 +218,7 @@ public partial class App : Application
         services.AddTransient<DiscoveryViewModel>();
         services.AddTransient<JwtDecoderViewModel>();
         services.AddTransient<TokenValidatorViewModel>();
+        services.AddTransient<TokenActionsViewModel>();
         services.AddTransient<FlowSimulatorViewModel>();
         services.AddTransient<ClaimsInspectorViewModel>();
         services.AddTransient<JwksExplorerViewModel>();

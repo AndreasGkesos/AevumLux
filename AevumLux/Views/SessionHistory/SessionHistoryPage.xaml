@@ -30,6 +30,7 @@
                 <ComboBoxItem Content="Token validated" />
                 <ComboBoxItem Content="Flow run" />
                 <ComboBoxItem Content="Claims inspected" />
+                <ComboBoxItem Content="Token action" />
             </ComboBox>
             <Button Content="Clear history" Command="{x:Bind ViewModel.ClearCommand}" />
         </StackPanel>

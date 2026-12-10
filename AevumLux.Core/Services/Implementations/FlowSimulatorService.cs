@@ -1501,7 +1501,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
     /// When the provider wants the secret in a header, takes it out of the form and returns the
     /// header value (RFC 6749 2.3.1); otherwise returns null and leaves the form alone.
     /// </summary>
-    private static string? TakeBasicAuthorization(OidcProvider provider, Dictionary<string, string> form)
+    internal static string? TakeBasicAuthorization(OidcProvider provider, Dictionary<string, string> form)
     {
         if (!provider.SecretInHeader || !form.Remove("client_secret", out var secret))
             return null;

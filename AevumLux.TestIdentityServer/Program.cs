@@ -49,7 +49,10 @@ builder.Services.AddOpenIddict()
         options.SetAuthorizationEndpointUris("/connect/authorize")
             .SetTokenEndpointUris("/connect/token")
             .SetDeviceEndpointUris("/connect/device")
-            .SetVerificationEndpointUris("/connect/verify");
+            .SetVerificationEndpointUris("/connect/verify")
+            .SetUserinfoEndpointUris("/connect/userinfo")
+            .SetIntrospectionEndpointUris("/connect/introspect")
+            .SetRevocationEndpointUris("/connect/revoke");
 
         options.AllowClientCredentialsFlow();
         options.AllowAuthorizationCodeFlow();
@@ -89,7 +92,8 @@ builder.Services.AddOpenIddict()
             .DisableTransportSecurityRequirement()
             .EnableAuthorizationEndpointPassthrough()
             .EnableTokenEndpointPassthrough()
-            .EnableVerificationEndpointPassthrough();
+            .EnableVerificationEndpointPassthrough()
+            .EnableUserinfoEndpointPassthrough();
     });
 
 var app = builder.Build();
@@ -221,6 +225,28 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
         claim.SetDestinations(Destinations.AccessToken);
 
     return Results.SignIn(new ClaimsPrincipal(identity), authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+});
+
+// UserInfo: claims about the user behind an access token (OpenID Connect Core 5.3). Introspection
+// and revocation need no handler here, OpenIddict answers them itself.
+app.MapMethods("/connect/userinfo", ["GET", "POST"], async (HttpContext httpContext) =>
+{
+    var principal = (await httpContext.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme)).Principal;
+    if (principal is null || !principal.HasScope(Scopes.OpenId))
+    {
+        return Results.Json(
+            new { error = Errors.InsufficientScope, error_description = "UserInfo needs an access token that was issued with the openid scope." },
+            statusCode: StatusCodes.Status403Forbidden);
+    }
+
+    var claims = new Dictionary<string, string>();
+    foreach (var type in new[] { Claims.Subject, Claims.Name, Claims.Email })
+    {
+        if (principal.GetClaim(type) is { Length: > 0 } value)
+            claims[type] = value;
+    }
+
+    return Results.Json(claims);
 });
 
 app.MapPost("/connect/token", async (HttpContext httpContext) =>
@@ -355,6 +381,9 @@ static async Task SeedAllScenariosAsync(WebApplication app, IReadOnlyList<Scenar
             Permissions =
             {
                 OpenIddictConstants.Permissions.Endpoints.Token,
+                // A public client may only ask about its own tokens. Many real providers refuse it introspection altogether.
+                OpenIddictConstants.Permissions.Endpoints.Introspection,
+                OpenIddictConstants.Permissions.Endpoints.Revocation,
             },
         };
 

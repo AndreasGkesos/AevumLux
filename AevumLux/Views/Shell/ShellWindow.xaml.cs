@@ -1,6 +1,7 @@
 ﻿using AevumLux.Core.Services.Interfaces;
 using AevumLux.Views.Discovery;
 using AevumLux.Views.JwtDecoder;
+using AevumLux.Views.TokenActions;
 using AevumLux.Views.TokenValidator;
 using AevumLux.Views.FlowSimulator;
 using AevumLux.Views.FlowExplanations;
@@ -30,6 +31,7 @@ public sealed partial class ShellWindow : Window
         ["Discovery"] = typeof(DiscoveryPage),
         ["JwtDecoder"] = typeof(JwtDecoderPage),
         ["TokenValidator"] = typeof(TokenValidatorPage),
+        ["TokenActions"] = typeof(TokenActionsPage),
         ["FlowSimulator"] = typeof(FlowSimulatorPage),
         ["FlowExplanations"] = typeof(FlowExplanationsPage),
         ["ClaimsInspector"] = typeof(ClaimsInspectorPage),

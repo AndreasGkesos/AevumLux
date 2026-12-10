@@ -47,6 +47,15 @@
                 </NavigationViewItem>
 
                 <NavigationViewItem
+                    Tag="TokenActions"
+                    Content="Token Actions"
+                    ToolTipService.ToolTip="Ask the provider: UserInfo, introspection and revocation">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D5;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItem
                     Tag="SessionHistory"
                     Content="Session History"
                     ToolTipService.ToolTip="Review tokens and flows from this session">

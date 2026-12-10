@@ -1,0 +1,103 @@
+<Page
+    x:Class="AevumLux.Views.TokenActions.TokenActionsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer>
+        <StackPanel Padding="24" Spacing="12">
+            <StackPanel Spacing="2">
+                <TextBlock Text="Token Actions" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    Text="Ask the provider about a token. These answers can't be worked out by decoding it."
+                    Style="{StaticResource BodyTextBlockStyle}"
+                    Opacity="0.6"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <InfoBar
+                IsOpen="True"
+                IsClosable="False"
+                Severity="Informational"
+                Message="UserInfo: who is the user? Returns the claims the provider releases for an access token.&#x0a;Introspect: is this token still active? Usually needs the client's secret.&#x0a;Revoke: cancel the token. APIs that only check the signature and expiry still accept it until it expires." />
+
+            <ComboBox
+                Header="Saved provider (optional — autofills the fields; edit freely after)"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{x:Bind ViewModel.Providers}"
+                SelectedItem="{x:Bind ViewModel.SelectedProvider, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Converter={StaticResource ProviderToNameConverter}}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <TextBox Header="Issuer URL" Text="{x:Bind ViewModel.IssuerUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox Header="Client ID (introspection and revocation)" Text="{x:Bind ViewModel.ClientId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox Header="Client Secret (confidential clients)" Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <CheckBox
+                Content="Send the client secret in an Authorization header (some providers require this)"
+                IsChecked="{x:Bind ViewModel.SecretInHeader, Mode=TwoWay}" />
+            <TextBox Header="Token (access token for UserInfo; access or refresh token otherwise)" Text="{x:Bind ViewModel.Token, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap" MaxHeight="100" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="UserInfo" Click="UserInfo_Click" IsEnabled="{x:Bind ViewModel.CanRun, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" />
+                <Button Content="Introspect" Click="Introspect_Click" IsEnabled="{x:Bind ViewModel.CanRun, Mode=OneWay}" />
+                <Button Content="Revoke…" Click="Revoke_Click" IsEnabled="{x:Bind ViewModel.CanRun, Mode=OneWay}" />
+            </StackPanel>
+
+            <InfoBar
+                IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource StringToBoolConverter}}"
+                Severity="Error"
+                IsClosable="False"
+                Title="Request failed"
+                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+
+            <Border
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16"
+                Visibility="{x:Bind ViewModel.Result, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Response status" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.5" />
+                    <TextBlock Text="{x:Bind ViewModel.Result.Response.StatusCode, Mode=OneWay}" TextWrapping="Wrap" FontWeight="Bold" />
+                    <TextBlock Text="{x:Bind ViewModel.Result.ResponseExplanation, Mode=OneWay}" TextWrapping="Wrap" />
+                    <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="6" Padding="10">
+                        <TextBlock Text="{x:Bind ViewModel.Result.Response.Body, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </Border>
+                </StackPanel>
+            </Border>
+            <Border
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16"
+                Visibility="{x:Bind ViewModel.Result, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Request" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.5" />
+                    <TextBlock Text="{x:Bind ViewModel.Result.Request.Method, Mode=OneWay}" TextWrapping="Wrap" FontWeight="Bold" />
+                    <TextBlock Text="{x:Bind ViewModel.Result.Request.Url, Mode=OneWay}" TextWrapping="Wrap" FontFamily="Cascadia Code, Consolas, Courier New" IsTextSelectionEnabled="True" />
+                    <TextBlock Text="Copy as curl (contains the token and any secret — do not share)" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.5" />
+                    <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="6" Padding="10">
+                        <TextBlock Text="{x:Bind ViewModel.Result.CurlCommand, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </Border>
+                </StackPanel>
+            </Border>
+            <Border
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16"
+                Visibility="{x:Bind ViewModel.Result, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="In your app" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.Result.InYourApp, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

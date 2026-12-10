@@ -77,6 +77,7 @@ public sealed class HistoryItem(SessionEntry entry)
         SessionEntryType.DiscoveryFetched => "Discovery fetched",
         SessionEntryType.TokenValidated => "Token validated",
         SessionEntryType.FlowSimulated => "Flow run",
+        SessionEntryType.TokenAction => "Token action",
         _ => "Claims inspected",
     };
 

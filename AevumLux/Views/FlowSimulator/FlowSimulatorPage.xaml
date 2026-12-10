@@ -91,7 +91,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Client Secret" />
                                         <TextBlock
-                                            Text=" (not persisted — see SCENARIOS.md for scenario provider values; leave blank for public clients)"
+                                            Text=" (not persisted; leave blank for public clients)"
                                             Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                                     </StackPanel>
                                 </TextBox.Header>
@@ -122,6 +122,17 @@
                                     </StackPanel>
                                 </TextBox.Header>
                             </TextBox>
+
+                            <Border
+                                Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                CornerRadius="6"
+                                Padding="10"
+                                Visibility="{x:Bind ViewModel.ShowScenarioSecretNote, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock
+                                    Text="This test scenario needs a client secret. It's listed in Scenarios.md, installed next to AevumLux.exe."
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    TextWrapping="Wrap" />
+                            </Border>
 
                             <CheckBox
                                 Content="Send the client secret in an Authorization header (some providers require this)"

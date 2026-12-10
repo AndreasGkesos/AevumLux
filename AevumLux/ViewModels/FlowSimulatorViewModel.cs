@@ -193,6 +193,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
 
     partial void OnSelectedFlowChanged(SimulatedFlowType value)
     {
+        OnPropertyChanged(nameof(ShowScenarioSecretNote));
         RunCommand.NotifyCanExecuteChanged();
     }
 
@@ -210,10 +211,30 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
             if (!string.IsNullOrWhiteSpace(value.ClientId)) ClientId = value.ClientId;
             if (!string.IsNullOrWhiteSpace(value.RedirectUri)) RedirectUri = value.RedirectUri;
             if (!string.IsNullOrWhiteSpace(value.Scopes)) Scope = value.Scopes;
+            // A test scenario is written for one flow; a saved provider can be used with any.
+            if (value.Source == ProviderSource.Scenario) SelectedFlow = ScenarioFlow(value) ?? SelectedFlow;
         }
+
+        OnPropertyChanged(nameof(ShowScenarioSecretNote));
 
         RunCommand.NotifyCanExecuteChanged();
     }
+
+    private static SimulatedFlowType? ScenarioFlow(OidcProvider scenario) => scenario.Id.Split('-') switch
+    {
+        [_, "cc", ..] => SimulatedFlowType.ClientCredentials,
+        [_, "ac", ..] => SimulatedFlowType.AuthorizationCodePkce,
+        [_, "dc", ..] => SimulatedFlowType.DeviceCode,
+        [_, "implicit", ..] => SimulatedFlowType.Implicit,
+        [_, "ropc", ..] => SimulatedFlowType.ResourceOwnerPassword,
+        _ => null,
+    };
+
+    /// <summary>True for a test scenario whose client has a secret, to say where to find it.</summary>
+    public bool ShowScenarioSecretNote =>
+        SelectedProvider is { Source: ProviderSource.Scenario } scenario
+        && ShowSecretOptions
+        && (scenario.Id.StartsWith("scenario-cc-") || scenario.Id.StartsWith("scenario-ropc-") || scenario.Id == "scenario-ac-confidential");
 
     /// <summary>Implicit never has a client secret; every other flow can.</summary>
     public bool ShowSecretOptions => SelectedFlow != SimulatedFlowType.Implicit;

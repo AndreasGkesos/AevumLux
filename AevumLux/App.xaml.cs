@@ -47,6 +47,13 @@ public partial class App : Application
     {
         InitializeComponent();
 
+        // WebView2 stores its browser data next to the exe by default, which a normal user can't
+        // write to when installed under Program Files, leaving the sign-in window blank.
+        // The uninstaller's "delete my data" removes this folder along with the rest.
+        Environment.SetEnvironmentVariable(
+            "WEBVIEW2_USER_DATA_FOLDER",
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AevumLux", "WebView2"));
+
         UnhandledException += OnAppUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;

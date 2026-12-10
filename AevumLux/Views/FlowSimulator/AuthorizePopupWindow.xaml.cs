@@ -54,7 +54,17 @@ public sealed partial class AuthorizePopupWindow : Window
 
     private async Task InitializeBrowserAsync(Uri authorizeUrl)
     {
-        await Browser.EnsureCoreWebView2Async();
+        try
+        {
+            await Browser.EnsureCoreWebView2Async();
+        }
+        catch (Exception ex)
+        {
+            // Report it as a failed step; otherwise the window just stays blank.
+            _redirectCaptured.TrySetException(new InvalidOperationException($"The embedded browser (WebView2) could not start: {ex.Message}", ex));
+            Close();
+            return;
+        }
 
         // WebResourceRequested sees the raw outgoing request (including the POST body a form
         // submit sends) before it leaves the browser — NavigationStarting alone only exposes

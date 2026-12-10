@@ -53,6 +53,16 @@ public static class ScenarioProviderSeeds
         },
         new OidcProvider
         {
+            Id = "scenario-ac-confidential",
+            Name = "AC — Confidential Client",
+            IssuerUrl = IssuerUrl,
+            ClientId = "ac-confidential",
+            RedirectUri = "http://localhost:7890/callback",
+            Scopes = "api offline_access",
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
             Id = "scenario-ac-wrong-redirect",
             Name = "AC — Wrong Redirect",
             IssuerUrl = IssuerUrl,

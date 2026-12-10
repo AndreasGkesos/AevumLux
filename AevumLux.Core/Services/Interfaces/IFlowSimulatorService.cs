@@ -9,9 +9,11 @@ public interface IFlowSimulatorService
     /// Executes the Authorization Code with PKCE flow, yielding each <see cref="FlowStep"/>
     /// as it is completed.
     /// </summary>
+    /// <param name="rawClientSecret">The secret of a confidential client; empty for a public one.</param>
     IAsyncEnumerable<FlowStep> SimulateAuthorizationCodePkceAsync(
         OidcProvider provider,
         DiscoveryDocument discovery,
+        string rawClientSecret,
         CancellationToken cancellationToken = default);
 
     /// <summary>

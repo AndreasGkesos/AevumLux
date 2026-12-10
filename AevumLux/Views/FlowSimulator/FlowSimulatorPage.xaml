@@ -92,6 +92,19 @@
                         </TextBox>
 
                         <TextBox
+                            Text="{x:Bind ViewModel.ClientSecret, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=AuthorizationCodePkce, Converter={StaticResource FlowTypeToVisibilityConverter}}">
+                            <TextBox.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Client Secret" />
+                                    <TextBlock
+                                        Text=" (confidential clients only — leave blank for public clients)"
+                                        Visibility="{x:Bind ViewModel.ShowExplanations, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                </StackPanel>
+                            </TextBox.Header>
+                        </TextBox>
+
+                        <TextBox
                             Header="Refresh Token"
                             Text="{x:Bind ViewModel.RefreshTokenInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                             PlaceholderText="Paste a refresh_token from a previous Authorization Code run"

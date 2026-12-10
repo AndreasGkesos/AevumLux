@@ -85,6 +85,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
     public async IAsyncEnumerable<FlowStep> SimulateAuthorizationCodePkceAsync(
         OidcProvider provider,
         DiscoveryDocument discovery,
+        string rawClientSecret,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         Guard.AgainstNull(provider, nameof(provider));
@@ -382,6 +383,15 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             Explain("client_id", provider.ClientId),
             Explain("code_verifier", codeVerifier),
         };
+
+        // A confidential client authenticates on this request as well as proving PKCE.
+        if (!string.IsNullOrWhiteSpace(rawClientSecret))
+        {
+            formValues["client_secret"] = rawClientSecret;
+            exchangeParameters.Add(Explain("client_secret", rawClientSecret));
+            exchangeRequestStep.Explanation += " This is a confidential client, so it also sends its client_secret to prove which application is asking.";
+        }
+
         // ExecuteTokenRequestAsync populates both Request and Response on the same step (it's
         // shared by flows that don't split request/response into separate steps) — here, only
         // the Request half belongs on this step; the Response is moved to its own step below so

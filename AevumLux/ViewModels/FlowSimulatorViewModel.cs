@@ -196,6 +196,8 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         {
             // A saved provider may leave the optional fields empty; keep what is typed then.
             IssuerUrl = value.IssuerUrl;
+            // A secret belongs to one client, and sending it for a public client is an error.
+            ClientSecret = string.Empty;
             if (!string.IsNullOrWhiteSpace(value.ClientId)) ClientId = value.ClientId;
             if (!string.IsNullOrWhiteSpace(value.RedirectUri)) RedirectUri = value.RedirectUri;
             if (!string.IsNullOrWhiteSpace(value.Scopes)) Scope = value.Scopes;
@@ -252,7 +254,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
                 SimulatedFlowType.ClientCredentials =>
                     _flowSimulatorService.SimulateClientCredentialsAsync(runProvider, discovery, ClientSecret.Trim(), cancellationToken),
                 SimulatedFlowType.AuthorizationCodePkce =>
-                    _flowSimulatorService.SimulateAuthorizationCodePkceAsync(runProvider, discovery, cancellationToken),
+                    _flowSimulatorService.SimulateAuthorizationCodePkceAsync(runProvider, discovery, ClientSecret.Trim(), cancellationToken),
                 SimulatedFlowType.RefreshToken =>
                     _flowSimulatorService.SimulateRefreshTokenAsync(runProvider, discovery, RefreshTokenInput.Trim(), ClientSecret.Trim(), cancellationToken),
                 SimulatedFlowType.DeviceCode =>

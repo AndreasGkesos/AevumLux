@@ -110,6 +110,25 @@ This test IdP has no real user store or consent screen, but it does show a real 
 
 ---
 
+## ac-confidential
+
+**What it demonstrates:** A confidential client, such as a server-side web app. The login and redirect are the same as `ac-happy-path`, but the token request must also carry the `client_secret`. Leave the secret blank to see `401 invalid_client`.
+
+**Client to use in AevumLux (seeded automatically as "AC — Confidential Client"):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `ac-confidential` |
+| Client Secret | `confidential-secret` |
+| Redirect URI | `http://localhost:7890/callback` |
+| Scope | `api offline_access` |
+
+**Login page credentials:** `test-user` / `test-password`.
+
+**Expected result:** `200 OK` on the token exchange with an access token and a refresh token. Refreshing that token needs the same secret.
+
+---
+
 # Refresh Token
 
 Exchanging a long-lived refresh token for a new access token (and usually a new refresh token) without involving the user or the browser again — this is how a session outlives the access token's short expiry. There's no dedicated scenario config for this: run it directly from Flow Simulator after a successful `ac-happy-path` run, using the refresh_token from that response.

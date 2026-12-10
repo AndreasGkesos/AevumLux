@@ -1,0 +1,17 @@
+{
+  "name": "ac-confidential",
+  "description": "A confidential client using Authorization Code + PKCE: the token exchange must also carry the client_secret.",
+  "clients": [
+    {
+      "clientId": "ac-confidential",
+      "clientSecret": "confidential-secret",
+      "displayName": "AC - Confidential Client",
+      "allowedScopes": [ "api", "offline_access" ],
+      "grantTypes": [ "authorization_code", "refresh_token" ],
+      "redirectUris": [ "http://localhost:7890/callback" ],
+      "isPublicClient": false,
+      "testUsername": "test-user",
+      "testPassword": "test-password"
+    }
+  ]
+}

@@ -58,6 +58,12 @@ public sealed class ScenarioClient
     public bool IsPublicClient { get; set; }
 
     /// <summary>
+    /// When true, an unregistered redirect_uri is answered with an HTML error page, as real
+    /// providers do, instead of OpenIddict's few lines of plain text.
+    /// </summary>
+    public bool ShowErrorPage { get; set; }
+
+    /// <summary>
     /// Fixed test username shown/required on the login page rendered by /connect/authorize
     /// and /connect/verify. Set for any scenario whose flow involves a browser login step
     /// (authorization_code, implicit, device_code) so the login feels like an actual step

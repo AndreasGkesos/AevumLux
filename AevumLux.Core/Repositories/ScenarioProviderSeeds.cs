@@ -73,6 +73,16 @@ public static class ScenarioProviderSeeds
         },
         new OidcProvider
         {
+            Id = "scenario-ac-error-page",
+            Name = "AC — Error Page",
+            IssuerUrl = IssuerUrl,
+            ClientId = "ac-error-page",
+            RedirectUri = "http://localhost:7890/callback",
+            Scopes = "api offline_access",
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
             Id = "scenario-dc-happy-path",
             Name = "DC — Happy Path",
             IssuerUrl = IssuerUrl,

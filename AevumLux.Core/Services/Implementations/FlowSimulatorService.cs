@@ -157,12 +157,14 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         var loginSubmissionChannel = Channel.CreateBounded<HttpRequestDetail>(1);
 
         var pageShown = new TaskCompletionSource();
+        var authorizeStatus = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var redirectTask = _redirectHandler.CaptureRedirectAsync(
             authorizeUrl,
             provider.RedirectUri,
             onLoginSubmitted: request => loginSubmissionChannel.Writer.TryWrite(request),
             onPageShown: () => pageShown.TrySetResult(),
+            onAuthorizeResponse: status => authorizeStatus.TrySetResult(status),
             cancellationToken);
 
         // Give the popup a moment to actually navigate and get a response back — an outright
@@ -171,9 +173,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         // ever show. Racing against a short delay here is what lets step 1 catch that failure
         // itself, instead of only finding out much later when a step that assumes success is
         // already underway.
-        var earlyRejectionCheck = await Task.WhenAny(redirectTask, Task.Delay(TimeSpan.FromSeconds(3), cancellationToken));
-        if (earlyRejectionCheck == redirectTask && redirectTask.IsFaulted
-            && redirectTask.Exception?.InnerException is AuthorizeRequestRejectedException rejection)
+        var rejection = await WaitForRejectionAsync(redirectTask, authorizeStatus.Task, cancellationToken);
+        if (rejection is not null)
         {
             authorizeRequestStep.Status = FlowStepStatus.Failed;
             authorizeRequestStep.CompletedAt = DateTime.UtcNow;
@@ -190,7 +191,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             {
                 ErrorCode = "authorize_request_rejected",
                 RawResponse = rejection.ResponseBody,
-                PlainEnglishExplanation = $"The server rejected the authorize request outright (HTTP {rejection.StatusCode}), before showing any login page.",
+                PlainEnglishExplanation = $"The server rejected the authorize request outright (HTTP {rejection.StatusCode}), before showing any login page. Your app would get no redirect back." + (rejection.ResponseBody.Length > 0 ? " The provider's reason is in the response below." : string.Empty),
                 LikelyCauses = ["redirect_uri doesn't exactly match what's registered for this client on the server", "Client not permitted to use this grant type", "Requested scope not allowed for this client"],
                 ActionableFix = "Check the provider's client registration on the server against the values used here — most commonly a redirect_uri mismatch.",
             };
@@ -550,6 +551,21 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             : algorithm.EndsWith("384") ? SHA384.HashData(bytes)
             : SHA256.HashData(bytes);
         return Convert.ToBase64String(hash, 0, hash.Length / 2).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+
+    /// <summary>
+    /// Waits until the authorize request is answered. A refusal may leave the provider's error page
+    /// open, so then it also waits for the user to close it.
+    /// </summary>
+    private static async Task<AuthorizeRequestRejectedException?> WaitForRejectionAsync(
+        Task<Uri> redirectTask, Task<int> authorizeStatus, CancellationToken cancellationToken)
+    {
+        // The delay covers a browser that never reports a status.
+        await Task.WhenAny(redirectTask, authorizeStatus, Task.Delay(TimeSpan.FromSeconds(10), cancellationToken));
+        if (authorizeStatus.IsCompletedSuccessfully && authorizeStatus.Result >= 400)
+            await Task.WhenAny(redirectTask);
+
+        return redirectTask.IsFaulted ? redirectTask.Exception?.InnerException as AuthorizeRequestRejectedException : null;
     }
 
     private static void CompleteLoginPageStep(FlowStep step, bool pageWasShown)
@@ -1194,17 +1210,18 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         var loginSubmissionChannel = Channel.CreateBounded<HttpRequestDetail>(1);
 
         var pageShown = new TaskCompletionSource();
+        var authorizeStatus = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var redirectTask = _redirectHandler.CaptureRedirectAsync(
             authorizeUrl,
             provider.RedirectUri,
             onLoginSubmitted: request => loginSubmissionChannel.Writer.TryWrite(request),
             onPageShown: () => pageShown.TrySetResult(),
+            onAuthorizeResponse: status => authorizeStatus.TrySetResult(status),
             cancellationToken);
 
-        var earlyRejectionCheck = await Task.WhenAny(redirectTask, Task.Delay(TimeSpan.FromSeconds(3), cancellationToken));
-        if (earlyRejectionCheck == redirectTask && redirectTask.IsFaulted
-            && redirectTask.Exception?.InnerException is AuthorizeRequestRejectedException rejection)
+        var rejection = await WaitForRejectionAsync(redirectTask, authorizeStatus.Task, cancellationToken);
+        if (rejection is not null)
         {
             authorizeRequestStep.Status = FlowStepStatus.Failed;
             authorizeRequestStep.CompletedAt = DateTime.UtcNow;
@@ -1217,7 +1234,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             {
                 ErrorCode = "authorize_request_rejected",
                 RawResponse = rejection.ResponseBody,
-                PlainEnglishExplanation = $"The server rejected the authorize request outright (HTTP {rejection.StatusCode}), before showing any login page.",
+                PlainEnglishExplanation = $"The server rejected the authorize request outright (HTTP {rejection.StatusCode}), before showing any login page. Your app would get no redirect back." + (rejection.ResponseBody.Length > 0 ? " The provider's reason is in the response below." : string.Empty),
                 LikelyCauses = ["redirect_uri doesn't exactly match what's registered for this client on the server", "Client not permitted to use this grant type", "Requested scope not allowed for this client"],
                 ActionableFix = "Check the provider's client registration on the server against the values used here — most commonly a redirect_uri mismatch.",
             };

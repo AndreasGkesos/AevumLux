@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
+using AevumLux.Core.Helpers;
 using AevumLux.Core.Services.Interfaces;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -22,11 +23,15 @@ public sealed partial class AuthorizePopupWindow : Window
     private readonly string _redirectUri;
     private readonly TaskCompletionSource<Uri> _redirectCaptured = new();
     private readonly TaskCompletionSource<(string Method, string Url, string? Body)> _loginSubmissionCaptured = new();
+    private AuthorizeRequestRejectedException? _rejection;
 
     public Task<Uri> RedirectCaptured => _redirectCaptured.Task;
 
     /// <summary>Raised when a page loads successfully, as opposed to a redirect straight back.</summary>
     public event Action? PageShown;
+
+    /// <summary>Raised with the HTTP status of the authorize request itself.</summary>
+    public event Action<int>? AuthorizeResponded;
 
     /// <summary>
     /// Resolves with the login page's own POST (method, URL, form body) the moment the user
@@ -45,7 +50,8 @@ public sealed partial class AuthorizePopupWindow : Window
 
         Closed += (_, _) =>
         {
-            _redirectCaptured.TrySetException(new OperationCanceledException("The authorization popup was closed before completing."));
+            // Closing the provider's error page is how the user finishes reading it.
+            _redirectCaptured.TrySetException((Exception?)_rejection ?? new OperationCanceledException("The authorization popup was closed before completing."));
             _loginSubmissionCaptured.TrySetCanceled();
         };
 
@@ -141,15 +147,11 @@ public sealed partial class AuthorizePopupWindow : Window
             }
 
             checkedFirstResponse = true;
+            AuthorizeResponded?.Invoke(args.Response.StatusCode);
             if (args.Response.StatusCode < 400)
                 return;
 
-            var statusCode = (int)args.Response.StatusCode;
-            dispatcherQueue.TryEnqueue(() =>
-            {
-                _redirectCaptured.TrySetException(new AuthorizeRequestRejectedException(statusCode, string.Empty));
-                Close();
-            });
+            ReportRejectionAsync(args.Response, dispatcherQueue);
         };
 
         // A redirect to the redirect URI is cancelled above, so it never counts as a loaded page.
@@ -160,5 +162,43 @@ public sealed partial class AuthorizePopupWindow : Window
         };
 
         Browser.CoreWebView2.Navigate(authorizeUrl.ToString());
+    }
+
+    /// <summary>Reads why the provider refused before the window, and the response with it, goes away.</summary>
+    private async Task ReportRejectionAsync(CoreWebView2WebResourceResponseView response, DispatcherQueue dispatcherQueue)
+    {
+        var statusCode = response.StatusCode;
+        var reading = ReadBodyAsync(response);
+        var body = await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(1.5))) == reading ? await reading : string.Empty;
+
+        var rejection = new AuthorizeRequestRejectedException(statusCode, ErrorPageText.From(body));
+
+        dispatcherQueue.TryEnqueue(() =>
+        {
+            // A web page is meant for the person signing in, so leave it up until they close it.
+            if (body.TrimStart().StartsWith('<'))
+            {
+                _rejection = rejection;
+                return;
+            }
+
+            _redirectCaptured.TrySetException(rejection);
+            Close();
+        });
+    }
+
+    private static async Task<string> ReadBodyAsync(CoreWebView2WebResourceResponseView response)
+    {
+        try
+        {
+            var content = await response.GetContentAsync();
+            using var reader = new StreamReader(content.AsStreamForRead());
+            return await reader.ReadToEndAsync();
+        }
+        catch (Exception)
+        {
+            // No readable body; the step still reports the status code.
+            return string.Empty;
+        }
     }
 }

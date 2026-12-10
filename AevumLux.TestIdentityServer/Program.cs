@@ -100,6 +100,27 @@ var app = builder.Build();
 
 await SeedAllScenariosAsync(app, allClients);
 
+// Runs before OpenIddict, which would otherwise refuse the request in plain text.
+app.Use(async (httpContext, next) =>
+{
+    var query = httpContext.Request.Query;
+    if (httpContext.Request.Path == "/connect/authorize"
+        && clientsById.TryGetValue(query["client_id"].ToString(), out var client)
+        && client.ShowErrorPage
+        && !client.RedirectUris.Contains(query["redirect_uri"].ToString()))
+    {
+        httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+        httpContext.Response.ContentType = "text/html; charset=utf-8";
+        await httpContext.Response.WriteAsync(ErrorPage.Render(
+            Errors.InvalidRequest,
+            "The specified 'redirect_uri' is not valid for this client application.",
+            query["redirect_uri"].ToString()));
+        return;
+    }
+
+    await next();
+});
+
 app.UseAuthentication();
 
 // Every scenario client with a login step uses the same fixed test-user credentials

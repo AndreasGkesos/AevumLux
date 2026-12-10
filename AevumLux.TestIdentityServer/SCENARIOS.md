@@ -110,6 +110,23 @@ This test IdP has no real user store or consent screen, but it does show a real 
 
 ---
 
+## ac-error-page
+
+**What it demonstrates:** The same redirect URI mistake as `ac-wrong-redirect`, answered the way real providers answer it: with their own error page. They can't safely send the browser to an address that isn't registered, so your app hears nothing back.
+
+**Client to use in AevumLux (seeded automatically as "AC — Error Page"):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `ac-error-page` |
+| Client Secret | *(none — public client)* |
+| Redirect URI | `http://localhost:7890/callback` |
+| Scope | `api offline_access` |
+
+**Expected result:** The sign-in window shows the error page and stays open. When you close it, the first step fails with HTTP 400 and the words from the page.
+
+---
+
 ## ac-confidential
 
 **What it demonstrates:** A confidential client, such as a server-side web app. The login and redirect are the same as `ac-happy-path`, but the token request must also carry the `client_secret`. Leave the secret blank to see `401 invalid_client`.

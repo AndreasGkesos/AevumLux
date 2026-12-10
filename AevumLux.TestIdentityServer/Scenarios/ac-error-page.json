@@ -1,0 +1,18 @@
+{
+  "name": "ac-error-page",
+  "description": "Like ac-wrong-redirect, but the server answers with its own error page, as real providers do. The browser stays on that page and the app gets no redirect back.",
+  "clients": [
+    {
+      "clientId": "ac-error-page",
+      "clientSecret": "",
+      "displayName": "AC - Error Page",
+      "allowedScopes": [ "api", "offline_access" ],
+      "grantTypes": [ "authorization_code", "refresh_token" ],
+      "redirectUris": [ "http://localhost:9999/callback" ],
+      "isPublicClient": true,
+      "showErrorPage": true,
+      "testUsername": "test-user",
+      "testPassword": "test-password"
+    }
+  ]
+}

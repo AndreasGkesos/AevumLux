@@ -92,7 +92,14 @@ public sealed class TokenValidationService : ITokenValidationService
         }
         catch (SecurityTokenSignatureKeyNotFoundException ex)
         {
-            result.Checks.Add(Failed("Signature", "The token signature matches a key from the provider's JWKS.", $"No matching key found for this token's kid. {ex.Message}"));
+            // A key that is in the JWKS but could not be loaded is a different problem from a
+            // missing one, and sends the user looking in a different place.
+            var kid = handler.ReadJwtToken(rawToken).Header.Kid;
+            var unusable = jwks.Keys.FirstOrDefault(k => k.KeyId == kid && ToSecurityKey(k) is null);
+            var reason = unusable is null
+                ? $"No matching key found for this token's kid. {ex.Message}"
+                : $"The JWKS has a key for this token's kid, but it can't be used here (kty '{unusable.KeyType}', crv '{unusable.Curve ?? "none"}'). Supported: RSA, and EC with P-256, P-384 or P-521.";
+            result.Checks.Add(Failed("Signature", "The token signature matches a key from the provider's JWKS.", reason));
         }
         catch (SecurityTokenInvalidSignatureException ex)
         {
@@ -136,6 +143,13 @@ public sealed class TokenValidationService : ITokenValidationService
                     Exponent = Base64UrlDecode(key.Exponent),
                 })
                 { KeyId = key.KeyId },
+                "EC" when key.X is not null && key.Y is not null && ToCurve(key.Curve) is { } curve => new ECDsaSecurityKey(
+                    System.Security.Cryptography.ECDsa.Create(new System.Security.Cryptography.ECParameters
+                    {
+                        Curve = curve,
+                        Q = new System.Security.Cryptography.ECPoint { X = Base64UrlDecode(key.X), Y = Base64UrlDecode(key.Y) },
+                    }))
+                { KeyId = key.KeyId },
                 _ => null,
             };
         }
@@ -144,6 +158,14 @@ public sealed class TokenValidationService : ITokenValidationService
             return null;
         }
     }
+
+    private static System.Security.Cryptography.ECCurve? ToCurve(string? name) => name switch
+    {
+        "P-256" => System.Security.Cryptography.ECCurve.NamedCurves.nistP256,
+        "P-384" => System.Security.Cryptography.ECCurve.NamedCurves.nistP384,
+        "P-521" => System.Security.Cryptography.ECCurve.NamedCurves.nistP521,
+        _ => null,
+    };
 
     private static byte[] Base64UrlDecode(string input)
     {

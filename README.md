@@ -17,7 +17,7 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 | Token Validator | Signature (RSA and ECDSA), expiry, issuer and audience, each reported on its own, including "not checked". A second tab shows the provider's signing keys and raw JWKS, highlighting the key that signed the token |
 | Token Actions | Ask the provider about a token: UserInfo, introspection and revocation, with the request, response and what your own app should do |
 | Token Diff | Side-by-side diff of two tokens' claims |
-| Flow Simulator | Authorization Code + PKCE (public or confidential), Client Credentials, Device Code, Refresh Token, and the deprecated Implicit and Password flows, shown request by request with an "In your app" note for each step. Steps that couldn't be observed in the sign-in window say so |
+| Flow Simulator | Authorization Code + PKCE (public or confidential), Client Credentials, Device Code, Refresh Token, and the deprecated Implicit and Password flows, shown request by request with an "In your app" note for each step and a copyable `curl.exe` command. ID tokens are validated, a provider's refusal is shown in its own words, and steps that couldn't be observed in the sign-in window say so |
 | Providers | Save a provider's issuer, JWKS URI, client ID, redirect URI, scope and extra parameters. Client secrets are never saved |
 | Session History | What you typed and what you got back; cleared on close |
 | Flow Explanations | Reference page per flow: when to use it, what goes in and out, what to watch out for |
@@ -43,11 +43,26 @@ Session History is a debugging scratchpad: for each action it keeps **what you t
 
 **Nothing is masked.** Entries contain real secrets and tokens, so check before you copy one into a ticket or share your screen. History lives in memory only (up to 200 entries), is never written to disk or to the log files, and is gone when you close the app. Token Diff and the signing keys tab don't record entries.
 
+## Work in progress
+
+Known issues, most important first:
+
+- **No guidance for your API.** The steps cover getting a token, not what your API must check before trusting it: signature, issuer, audience and scopes, and never accepting an ID token.
+- **Opaque and encrypted tokens aren't explained.** Pasting one, as Google and Auth0 can return, gives an error about "three segments" or decryption.
+- **The test server returns `name` and `email` without the `profile` or `email` scopes.** A real provider wouldn't, so don't rely on it there.
+- **Introspection guidance is incomplete.** An `active` token still needs its audience and scope checked.
+- **No summary of the steps.** The "In your app" notes are spread over the step cards, with no single copy that uses your values.
+- **Some provider errors only show in the sign-in window:** an error page sent with status 200, reached through a redirect, or shown after the login form is submitted.
+
+Planned, not started: a sign-out flow, calling your API with a token, scenarios for a declined sign-in and an expired device code, and the system browser as a sign-in option.
+
+---
+
 ## Known limitations
 
-- **Sign-in happens in an embedded browser.** Some providers restrict that (Google may refuse it), and the system browser is not offered. A real desktop or mobile app should use the system browser.
+- **Sign-in happens in an embedded browser.** Some providers restrict that (Google may refuse it). A real desktop or mobile app should use the system browser.
 - **Microsoft Entra single-page registrations can't be used here.** Entra only redeems their codes from a browser origin. Register the redirect URI as a desktop or web platform to test.
-- **No sign-out flow**, and client authentication is by client secret only (no `private_key_jwt` or mutual TLS).
+- **Client authentication is by client secret only** (no `private_key_jwt` or mutual TLS).
 - **The installer always adds a desktop shortcut**, including on upgrades, unless installed with `msiexec ... INSTALLDESKTOPSHORTCUT=0`.
 - **Values are copied between pages by hand.** That is deliberate for a debugging tool.
 
@@ -60,7 +75,7 @@ Session History is a debugging scratchpad: for each action it keeps **what you t
 | UI Framework | WinUI 3 with Windows App SDK |
 | Language | C# on .NET 8 |
 | MVVM | CommunityToolkit.Mvvm (source generators) |
-| OIDC Client | IdentityModel.OidcClient |
+| OIDC and OAuth requests | Written by hand over `HttpClient`, so every request can be shown |
 | JWT | System.IdentityModel.Tokens.Jwt |
 | HTTP | Microsoft.Extensions.Http |
 | Local Storage | LiteDB |
@@ -107,7 +122,7 @@ Discovery Explorer, JWT Decoder, Token Validator, Token Actions and Token Diff w
 
 ### Trying Flow Simulator
 
-Flow Simulator needs a running OAuth/OIDC server to actually call. This repo includes one for exactly that — `AevumLux.TestIdentityServer`, a small self-hosted OpenIddict-based server with a handful of pre-seeded test scenarios (happy paths and common misconfigurations). The main app manages it for you:
+Flow Simulator needs a running OAuth/OIDC server to actually call. This repo includes one for exactly that — `AevumLux.TestIdentityServer`, a small self-hosted OpenIddict-based server with eleven pre-seeded test scenarios (happy paths, common mistakes, a provider error page and an ID token that must be rejected). Picking one selects its flow; client secrets and test users are listed in `SCENARIOS.md`. The main app manages it for you:
 
 - On first run, AevumLux automatically publishes `AevumLux.TestIdentityServer` as a self-contained executable into a `TestIdp\` folder next to its own `.exe` — no manual `dotnet run`, no second terminal.
 - In **Settings**, with **Show flow explanations** on (the default), there is a **Test Identity Provider** section — a status indicator, Start/Stop buttons, the local URL it's running on, and a live console log.
@@ -128,7 +143,7 @@ from the repo root. This publishes both `AevumLux` and `AevumLux.TestIdentitySer
 
 The installer places `AevumLux.exe` and a bundled, pre-published `TestIdp\` folder side by side in `Program Files\AevumLux\` — the same relative layout as a dev build, so the running app finds the test IdP identically either way. It also copies `ReadMe.txt` and `Scenarios.md` alongside the installed exe, since an installed-only user has no repo to read those from.
 
-Run it again after changing app or test-server code to cut a new installer build. `AevumLux/AevumLux.csproj`'s `<Version>` is the single source of truth — bump it before a real release and `build-installer.bat` reads it automatically, passing it into `Product.wxs` as a preprocessor variable, so both the app's assembly version and the MSI's package version always match with no separate edit. Installing a newer version over an older one on the same machine upgrades in place (same install folder, user data untouched). Uninstalling also leaves your data; **Settings → Delete my data** removes it; running an older MSI over a newer install is blocked with a clear message instead of silently downgrading.
+Run it again after changing app or test-server code to cut a new installer build. `AevumLux/AevumLux.csproj`'s `<Version>` is the single source of truth — bump it before a real release and `build-installer.bat` reads it automatically, passing it into `Product.wxs` as a preprocessor variable, so both the app's assembly version and the MSI's package version always match with no separate edit. Installing a newer version over an older one on the same machine upgrades in place (same install folder, user data untouched); running an older MSI over a newer install is blocked with a clear message instead of silently downgrading. Uninstalling also leaves your data, which **Settings → Delete my data** removes.
 
 ---
 

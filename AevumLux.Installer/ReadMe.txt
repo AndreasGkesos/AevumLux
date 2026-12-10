@@ -21,7 +21,7 @@ install includes one for exactly that purpose.
   it has a Test Identity Provider section with a status indicator,
   Start/Stop buttons, the local URL it's running on, and a live console log.
 - Click Start, then go to Flow Simulator, pick one of the seeded scenario
-  providers from the dropdown, and press Run.
+  providers from the dropdown (this selects its flow), and press Run.
 - If you try to run a scenario while the test IdP is stopped, Flow Simulator
   shows an inline prompt to start it, instead of a raw connection error.
 

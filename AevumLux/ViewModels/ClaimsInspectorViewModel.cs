@@ -1,141 +1,41 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using AevumLux.Core.Models;
-using AevumLux.Core.Services.Implementations;
-using AevumLux.Core.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.Logging;
 
 namespace AevumLux.ViewModels;
 
-/// <summary>ViewModel for the Claims Inspector page.</summary>
+/// <summary>ViewModel for the Claims tab of JWT Decoder.</summary>
 public sealed partial class ClaimsInspectorViewModel : ObservableObject
 {
-    private readonly IJwtService _jwtService;
-    private readonly ISessionHistoryService _sessionHistory;
-    private readonly ILogger<ClaimsInspectorViewModel> _logger;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(InspectCommand))]
-    private string _rawToken = string.Empty;
-
-    [ObservableProperty]
-    private string? _errorMessage;
-
-    /// <summary>Set when the signature is visibly broken; empty otherwise.</summary>
-    [ObservableProperty]
-    private string _signatureWarning = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
-    private bool _hasResult;
-
-    public bool ShowEmptyState => !HasResult;
-
     public ObservableCollection<ClaimCategoryGroup> CategoryGroups { get; } = [];
     public ObservableCollection<Observation> Observations { get; } = [];
-    public ObservableCollection<string> Scopes { get; } = [];
-
-    [ObservableProperty]
-    private bool _hasScopes;
 
     [ObservableProperty]
     private bool _hasObservations;
 
-    public ClaimsInspectorViewModel(IJwtService jwtService, ISessionHistoryService sessionHistory, ILogger<ClaimsInspectorViewModel> logger)
+    /// <summary>Groups and explains the claims of an already decoded token.</summary>
+    public void Load(JwtTokenInfo info)
     {
-        _jwtService = jwtService;
-        _sessionHistory = sessionHistory;
-        _logger = logger;
-    }
-
-    [RelayCommand(CanExecute = nameof(CanInspect))]
-    private void Inspect()
-    {
-        ErrorMessage = null;
-        HasResult = false;
         CategoryGroups.Clear();
         Observations.Clear();
-        Scopes.Clear();
 
-        var token = RawToken.Trim();
-        var title = "Claims inspection failed";
-        object? result = null;
+        var rows = info.Payload.Select(kvp => BuildRow(kvp.Key, kvp.Value))
+            .Concat(info.Header.Select(kvp => BuildRow(kvp.Key, kvp.Value)))
+            .OrderBy(r => r.Category)
+            .ThenBy(r => r.Key)
+            .ToList();
 
-        try
+        foreach (var category in Enum.GetValues<ClaimCategory>())
         {
-            var info = _jwtService.Decode(token);
-            SignatureWarning = SignatureNotice.For(info);
-
-            var rows = info.Payload.Select(kvp => BuildRow(kvp.Key, kvp.Value))
-                .Concat(info.Header.Select(kvp => BuildRow(kvp.Key, kvp.Value)))
-                .OrderBy(r => r.Category)
-                .ThenBy(r => r.Key)
-                .ToList();
-
-            foreach (var category in Enum.GetValues<ClaimCategory>())
-            {
-                var entries = rows.Where(r => r.Category == category).ToList();
-                if (entries.Count > 0)
-                    CategoryGroups.Add(new ClaimCategoryGroup(CategoryTitle(category), entries));
-            }
-
-            foreach (var scope in ExtractScopes(info.Payload))
-                Scopes.Add(scope);
-            HasScopes = Scopes.Count > 0;
-
-            foreach (var observation in BuildObservations(info))
-                Observations.Add(observation);
-            HasObservations = Observations.Count > 0;
-
-            HasResult = true;
-
-            title = $"Claims: {HistoryTitle.ForToken(info)}";
-            result = new
-            {
-                header = info.Header,
-                payload = info.Payload,
-                signatureWarning = SignatureWarning.Length > 0 ? SignatureWarning : null,
-            };
-
-            _logger.LogInformation(
-                "Claims inspected. TokenType={TokenType} ClaimCount={ClaimCount}",
-                info.TokenType,
-                info.Header.Count + info.Payload.Count);
-        }
-        catch (FormatException ex)
-        {
-            ErrorMessage = $"Invalid token format. Make sure you paste a complete JWT.\n\nDetail: {ex.Message}";
-            _logger.LogWarning(ex, "Claims inspection failed: invalid token format.");
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = $"Unexpected error: {ex.Message}";
-            _logger.LogError(ex, "Claims inspection failed unexpectedly.");
+            var entries = rows.Where(r => r.Category == category).ToList();
+            if (entries.Count > 0)
+                CategoryGroups.Add(new ClaimCategoryGroup(CategoryTitle(category), entries));
         }
 
-        _sessionHistory.AddEntry(
-            SessionEntryType.ClaimsInspected,
-            title,
-            HistoryPayload.Create(new { token }, result, ErrorMessage));
-    }
-
-    private bool CanInspect() => !string.IsNullOrWhiteSpace(RawToken);
-
-    private static IEnumerable<string> ExtractScopes(Dictionary<string, object?> payload)
-    {
-        foreach (var key in (string[])["scp", "scope"])
-        {
-            if (!payload.TryGetValue(key, out var raw) || raw is null)
-                continue;
-
-            var text = raw is JsonElement el ? FormatJsonElement(el) : raw.ToString() ?? string.Empty;
-            foreach (var scope in text.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                yield return scope;
-
-            yield break;
-        }
+        foreach (var observation in BuildObservations(info))
+            Observations.Add(observation);
+        HasObservations = Observations.Count > 0;
     }
 
     private static List<Observation> BuildObservations(JwtTokenInfo info)

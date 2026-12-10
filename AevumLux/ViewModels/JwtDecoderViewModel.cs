@@ -55,8 +55,16 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
     public ObservableCollection<ClaimRow> HeaderClaims { get; } = [];
     public ObservableCollection<ClaimRow> PayloadClaims { get; } = [];
 
-    public JwtDecoderViewModel(IJwtService jwtService, ISessionHistoryService sessionHistory, ILogger<JwtDecoderViewModel> logger)
+    /// <summary>What each claim means, shown on the Claims tab.</summary>
+    public ClaimsInspectorViewModel Claims { get; }
+
+    /// <summary>What each scope grants, shown on the Scopes tab.</summary>
+    public ScopeAnalyserViewModel Scopes { get; }
+
+    public JwtDecoderViewModel(IJwtService jwtService, ISessionHistoryService sessionHistory, ILogger<JwtDecoderViewModel> logger, ClaimsInspectorViewModel claims, ScopeAnalyserViewModel scopes)
     {
+        Claims = claims;
+        Scopes = scopes;
         _jwtService = jwtService;
         _sessionHistory = sessionHistory;
         _logger = logger;
@@ -91,6 +99,8 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
                 _ => "JWT"
             };
 
+            Claims.Load(info);
+            Scopes.Load(info);
             IsExpired = info.IsExpired;
             ExpiryStatus = BuildExpiryStatus(info);
             HasResult = true;

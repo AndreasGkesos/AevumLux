@@ -78,7 +78,7 @@ public sealed class HistoryItem(SessionEntry entry)
         SessionEntryType.TokenValidated => "Token validated",
         SessionEntryType.FlowSimulated => "Flow run",
         SessionEntryType.TokenAction => "Token action",
-        _ => "Claims inspected",
+        _ => "Other",
     };
 
     private static string Pretty(string json)

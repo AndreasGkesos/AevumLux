@@ -1,70 +1,28 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
-using AevumLux.Core.Services.Interfaces;
+using AevumLux.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.Logging;
 
 namespace AevumLux.ViewModels;
 
-/// <summary>ViewModel for the Scope Analyser page.</summary>
+/// <summary>ViewModel for the Scopes tab of JWT Decoder.</summary>
 public sealed partial class ScopeAnalyserViewModel : ObservableObject
 {
-    private readonly IJwtService _jwtService;
-    private readonly ILogger<ScopeAnalyserViewModel> _logger;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AnalyseCommand))]
-    private string _rawToken = string.Empty;
-
-    [ObservableProperty]
-    private string? _errorMessage;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
-    private bool _hasResult;
-
-    public bool ShowEmptyState => !HasResult;
-
     public ObservableCollection<AnalysedScope> Scopes { get; } = [];
 
-    public ScopeAnalyserViewModel(IJwtService jwtService, ILogger<ScopeAnalyserViewModel> logger)
-    {
-        _jwtService = jwtService;
-        _logger = logger;
-    }
+    [ObservableProperty]
+    private bool _hasNoScopes;
 
-    [RelayCommand(CanExecute = nameof(CanAnalyse))]
-    private void Analyse()
+    /// <summary>Explains the scopes of an already decoded token.</summary>
+    public void Load(JwtTokenInfo info)
     {
-        ErrorMessage = null;
-        HasResult = false;
         Scopes.Clear();
 
-        try
-        {
-            var info = _jwtService.Decode(RawToken.Trim());
+        foreach (var scope in ExtractScopes(info.Payload))
+            Scopes.Add(BuildAnalysedScope(scope, info.Payload));
 
-            foreach (var scope in ExtractScopes(info.Payload))
-                Scopes.Add(BuildAnalysedScope(scope, info.Payload));
-
-            HasResult = true;
-
-            _logger.LogInformation("Scopes analysed. Scopes={Scopes}", string.Join(" ", Scopes.Select(s => s.Name)));
-        }
-        catch (FormatException ex)
-        {
-            ErrorMessage = $"Invalid token format. Make sure you paste a complete JWT.\n\nDetail: {ex.Message}";
-            _logger.LogWarning(ex, "Scope analysis failed: invalid token format.");
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = $"Unexpected error: {ex.Message}";
-            _logger.LogError(ex, "Scope analysis failed unexpectedly.");
-        }
+        HasNoScopes = Scopes.Count == 0;
     }
-
-    private bool CanAnalyse() => !string.IsNullOrWhiteSpace(RawToken);
 
     private static IEnumerable<string> ExtractScopes(Dictionary<string, object?> payload)
     {

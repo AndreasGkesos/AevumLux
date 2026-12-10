@@ -34,8 +34,10 @@ public sealed class TokenValidationService : ITokenValidationService
         response.EnsureSuccessStatusCode();
 
         var json = await response.Content.ReadAsStringAsync(cancellationToken);
-        return JsonSerializer.Deserialize<JwksDocument>(json)
+        var document = JsonSerializer.Deserialize<JwksDocument>(json)
             ?? throw new InvalidOperationException("JWKS endpoint returned an empty or unparseable response.");
+        document.RawJson = json;
+        return document;
     }
 
     /// <inheritdoc/>

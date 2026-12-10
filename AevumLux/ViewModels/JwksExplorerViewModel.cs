@@ -3,49 +3,19 @@ using System.Text.Json;
 using AevumLux.Core.Models;
 using AevumLux.Core.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 
 namespace AevumLux.ViewModels;
 
-/// <summary>ViewModel for the JWKS Explorer page.</summary>
+/// <summary>ViewModel for the Signing keys tab of Token Validator.</summary>
 public sealed partial class JwksExplorerViewModel : ObservableObject
 {
     private readonly ITokenValidationService _tokenValidationService;
     private readonly IJwtService _jwtService;
     private readonly ILogger<JwksExplorerViewModel> _logger;
-    private readonly ProviderPicker _providerPicker;
-
-    /// <summary>Saved providers for the optional picker; first entry is the "type your own" placeholder.</summary>
-    public ObservableCollection<OidcProvider?> Providers { get; } = [];
 
     [ObservableProperty]
-    private OidcProvider? _selectedProvider;
-
-    async partial void OnSelectedProviderChanged(OidcProvider? value)
-    {
-        if (value is null) return;
-
-        try
-        {
-            ErrorMessage = null;
-            JwksUri = await _providerPicker.ResolveJwksUriAsync(value);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not resolve JWKS URI for saved provider. ProviderUrl={ProviderUrl}", value.IssuerUrl);
-            ErrorMessage = $"Couldn't find a JWKS URI for '{value.Name}': {ex.Message}";
-        }
-    }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(FetchCommand))]
-    private string _jwksUri = string.Empty;
-
-    [ObservableProperty]
-    private string _rawToken = string.Empty;
-
-    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -55,42 +25,47 @@ public sealed partial class JwksExplorerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
     private bool _hasResult;
 
+    /// <summary>The key set as formatted JSON.</summary>
+    [ObservableProperty]
+    private string _rawJson = string.Empty;
+
     public bool ShowEmptyState => !HasResult && !IsBusy;
 
     public ObservableCollection<ExplorerKey> Keys { get; } = [];
 
-    public JwksExplorerViewModel(ITokenValidationService tokenValidationService, IJwtService jwtService, ILogger<JwksExplorerViewModel> logger, ProviderPicker providerPicker)
+    public JwksExplorerViewModel(ITokenValidationService tokenValidationService, IJwtService jwtService, ILogger<JwksExplorerViewModel> logger)
     {
-        _providerPicker = providerPicker;
         _tokenValidationService = tokenValidationService;
         _jwtService = jwtService;
         _logger = logger;
-        _ = LoadProvidersAsync();
     }
 
-    private async Task LoadProvidersAsync()
-    {
-        foreach (var provider in await _providerPicker.LoadAsync())
-            Providers.Add(provider);
-    }
-
-    [RelayCommand(CanExecute = nameof(CanFetch))]
-    private async Task FetchAsync(CancellationToken cancellationToken)
+    public void Reset()
     {
         ErrorMessage = null;
         HasResult = false;
         Keys.Clear();
-        IsBusy = true;
+        RawJson = string.Empty;
+    }
 
-        var jwksUri = JwksUri.Trim();
+    /// <summary>Fetches the key set and highlights the key named by the token's kid, if one is supplied.</summary>
+    public async Task LoadAsync(string jwksUri, string rawToken, CancellationToken cancellationToken)
+    {
+        Reset();
+        IsBusy = true;
 
         try
         {
             var jwks = await _tokenValidationService.FetchJwksAsync(jwksUri, cancellationToken);
-            var tokenKid = TryExtractKid(RawToken);
+            var tokenKid = TryExtractKid(rawToken);
 
+            // Cleared again here in case two loads overlapped.
+            Keys.Clear();
             foreach (var key in jwks.Keys)
                 Keys.Add(BuildExplorerKey(key, tokenKid));
+
+            using (var document = JsonDocument.Parse(jwks.RawJson))
+                RawJson = JsonSerializer.Serialize(document.RootElement, new JsonSerializerOptions { WriteIndented = true });
 
             HasResult = true;
 
@@ -111,10 +86,6 @@ public sealed partial class JwksExplorerViewModel : ObservableObject
             IsBusy = false;
         }
     }
-
-    private bool CanFetch() => !string.IsNullOrWhiteSpace(JwksUri) && !IsBusy;
-
-    partial void OnIsBusyChanged(bool value) => FetchCommand.NotifyCanExecuteChanged();
 
     private string? TryExtractKid(string rawToken)
     {

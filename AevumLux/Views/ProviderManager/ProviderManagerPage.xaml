@@ -16,7 +16,7 @@
         <StackPanel Grid.Row="0" Padding="24,24,24,0" Spacing="2">
             <TextBlock Text="Provider Manager" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock
-                Text="Save provider information here so you can quickly load it into the explorer features (Discovery Explorer, Token Validator, JWKS Explorer)."
+                Text="Save provider information here so you can quickly load it into the explorer features (Discovery Explorer, Token Validator, Token Actions)."
                 Style="{StaticResource BodyTextBlockStyle}"
                 Opacity="0.6"
                 TextWrapping="Wrap" />

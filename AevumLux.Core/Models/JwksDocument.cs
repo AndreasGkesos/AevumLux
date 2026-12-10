@@ -5,6 +5,10 @@ namespace AevumLux.Core.Models;
 /// <summary>Represents a JSON Web Key Set document.</summary>
 public sealed class JwksDocument
 {
+    /// <summary>The response body as the provider sent it, including members this model does not read.</summary>
+    [JsonIgnore]
+    public string RawJson { get; set; } = string.Empty;
+
     [JsonPropertyName("keys")]
     public List<JsonWebKey> Keys { get; set; } = [];
 }

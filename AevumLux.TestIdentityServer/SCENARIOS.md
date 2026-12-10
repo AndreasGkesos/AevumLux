@@ -58,7 +58,7 @@ Machine-to-machine authentication — no user, no browser. A backend service or 
 | Client Secret | `expired-tokens-secret` |
 | Scope | `api` |
 
-**Expected result:** `200 OK` with a valid-looking token whose `exp` claim is only ~1 second in the future — likely already expired by the time the response even reaches AevumLux. Token Validator's expiry check fails after about 2 minutes (it allows that much clock difference), and Claims Inspector's Observations panel flags it as "already expired."
+**Expected result:** `200 OK` with a valid-looking token whose `exp` claim is only ~1 second in the future — likely already expired by the time the response even reaches AevumLux. Token Validator's expiry check fails after about 2 minutes (it allows that much clock difference), and the Observations panel on JWT Decoder's Claims tab flags it as "already expired."
 
 ---
 

@@ -16,7 +16,7 @@
         <StackPanel Grid.Row="0" Padding="24,24,24,0" Spacing="2">
             <TextBlock Text="Token Validator" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock
-                Text="Cryptographically validate a token's signature, expiry, issuer and audience against a provider's JWKS."
+                Text="Check a token's signature, expiry, issuer and audience, and look at the provider's signing keys."
                 Style="{StaticResource BodyTextBlockStyle}"
                 Opacity="0.6" />
         </StackPanel>
@@ -51,6 +51,7 @@
                 Grid.Row="1" Grid.Column="0"
                 Text="{x:Bind ViewModel.RawToken, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 PlaceholderText="Paste your JWT here (eyJ…)"
+                LostFocus="KeyInput_LostFocus"
                 FontFamily="Cascadia Code, Consolas, Courier New"
                 FontSize="12"
                 TextWrapping="Wrap"
@@ -62,6 +63,7 @@
                 Content="Validate"
                 Style="{StaticResource AccentButtonStyle}"
                 Command="{x:Bind ViewModel.ValidateCommand}"
+                Click="Validate_Click"
                 MinWidth="90"
                 VerticalAlignment="Stretch" />
 
@@ -69,6 +71,7 @@
                 <TextBox
                     Text="{x:Bind ViewModel.JwksUri, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     PlaceholderText="JWKS URI (e.g. https://issuer/.well-known/jwks.json)"
+                    LostFocus="KeyInput_LostFocus"
                     Width="320" />
                 <TextBox
                     Text="{x:Bind ViewModel.ExpectedIssuer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -89,134 +92,290 @@
         </Grid>
 
         <!-- Main content -->
-        <Grid Grid.Row="2" Padding="24,16,24,24">
-
-            <!-- Empty state -->
-            <StackPanel
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Spacing="12"
-                Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                <FontIcon Glyph="&#xE8B3;" FontSize="52" Opacity="0.25" HorizontalAlignment="Center" />
-                <TextBlock
-                    Text="Paste a token and provider details above, then press Validate"
-                    Style="{StaticResource BodyTextBlockStyle}"
-                    Opacity="0.45"
-                    HorizontalAlignment="Center" />
-            </StackPanel>
-
-            <!-- Loading -->
-            <ProgressRing
-                IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-                Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                Width="36" Height="36"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center" />
-
-            <!-- Error -->
-            <InfoBar
-                IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource StringToBoolConverter}}"
-                Severity="Error"
-                Title="Could not validate token"
-                VerticalAlignment="Top"
-                IsClosable="True">
-                <InfoBar.Content>
-                    <TextBlock
-                        Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                        TextWrapping="Wrap"
-                        IsTextSelectionEnabled="True" />
-                </InfoBar.Content>
-            </InfoBar>
-
-            <!-- Result -->
-            <Grid
-                RowSpacing="12"
-                Visibility="{x:Bind ViewModel.HasResult, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <!-- Overall summary -->
-                <Border
-                    Grid.Row="0"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="16,12">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <FontIcon
-                            Glyph="&#xE73E;"
-                            FontSize="20"
-                            Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                            Visibility="{x:Bind ViewModel.IsTokenValid, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                        <FontIcon
-                            Glyph="&#xE783;"
-                            FontSize="20"
-                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                            Visibility="{x:Bind ViewModel.IsTokenValid, Mode=OneWay, Converter={StaticResource BoolToInverseVisibilityConverter}}" />
+        <Pivot x:Name="ResultTabs" SelectionChanged="ResultTabs_SelectionChanged" Grid.Row="2" Margin="12,8,12,12">
+            <PivotItem Header="Checks">
+                <Grid>
+                    <!-- Empty state -->
+                    <StackPanel
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="12"
+                        Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <FontIcon Glyph="&#xE8B3;" FontSize="52" Opacity="0.25" HorizontalAlignment="Center" />
                         <TextBlock
-                            Text="{x:Bind ViewModel.Summary, Mode=OneWay}"
-                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                            Foreground="{x:Bind ViewModel.IsTokenValid, Mode=OneWay, Converter={StaticResource BoolToAccentBrushConverter}}"
-                            TextWrapping="Wrap"
-                            VerticalAlignment="Center" />
+                            Text="Paste a token and provider details above, then press Validate"
+                            Style="{StaticResource BodyTextBlockStyle}"
+                            Opacity="0.45"
+                            HorizontalAlignment="Center" />
                     </StackPanel>
-                </Border>
 
-                <!-- Per-check results -->
-                <Border
-                    Grid.Row="1"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="12">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.Checks, Mode=OneWay}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="models:ValidationCheck">
-                                    <Grid ColumnSpacing="10" Padding="0,8,0,8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
+                    <!-- Loading -->
+                    <ProgressRing
+                        IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        Width="36" Height="36"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
 
-                                        <Grid Grid.Column="0" VerticalAlignment="Top">
-                                            <FontIcon
-                                                Glyph="&#xE73E;"
-                                                FontSize="16"
-                                                Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                                                Visibility="{x:Bind Passed, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                            <FontIcon
-                                                Glyph="&#xE783;"
-                                                FontSize="16"
-                                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                                Visibility="{x:Bind Passed, Converter={StaticResource BoolToInverseVisibilityConverter}}" />
-                                        </Grid>
+                    <!-- Error -->
+                    <InfoBar
+                        IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource StringToBoolConverter}}"
+                        Severity="Error"
+                        Title="Could not validate token"
+                        VerticalAlignment="Top"
+                        IsClosable="True">
+                        <InfoBar.Content>
+                            <TextBlock
+                                Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                                TextWrapping="Wrap"
+                                IsTextSelectionEnabled="True" />
+                        </InfoBar.Content>
+                    </InfoBar>
 
-                                        <StackPanel Grid.Column="1" Spacing="2">
-                                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                            <TextBlock
-                                                Text="{x:Bind Description}"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                Opacity="0.6"
-                                                TextWrapping="Wrap" />
-                                            <TextBlock
-                                                Text="{x:Bind FailureReason}"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                                TextWrapping="Wrap"
-                                                Visibility="{x:Bind Passed, Converter={StaticResource BoolToInverseVisibilityConverter}}" />
-                                        </StackPanel>
+                    <!-- Result -->
+                    <Grid
+                        RowSpacing="12"
+                        Visibility="{x:Bind ViewModel.HasResult, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Overall summary -->
+                        <Border
+                            Grid.Row="0"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="16,12">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon
+                                    Glyph="&#xE73E;"
+                                    FontSize="20"
+                                    Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                    Visibility="{x:Bind ViewModel.IsTokenValid, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <FontIcon
+                                    Glyph="&#xE783;"
+                                    FontSize="20"
+                                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                    Visibility="{x:Bind ViewModel.IsTokenValid, Mode=OneWay, Converter={StaticResource BoolToInverseVisibilityConverter}}" />
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.Summary, Mode=OneWay}"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    Foreground="{x:Bind ViewModel.IsTokenValid, Mode=OneWay, Converter={StaticResource BoolToAccentBrushConverter}}"
+                                    TextWrapping="Wrap"
+                                    VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Per-check results -->
+                        <Border
+                            Grid.Row="1"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.Checks, Mode=OneWay}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:ValidationCheck">
+                                            <Grid ColumnSpacing="10" Padding="0,8,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <Grid Grid.Column="0" VerticalAlignment="Top">
+                                                    <FontIcon
+                                                        Glyph="&#xE73E;"
+                                                        FontSize="16"
+                                                        Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                                        Visibility="{x:Bind Passed, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                    <FontIcon
+                                                        Glyph="&#xE783;"
+                                                        FontSize="16"
+                                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                                        Visibility="{x:Bind Passed, Converter={StaticResource BoolToInverseVisibilityConverter}}" />
+                                                </Grid>
+
+                                                <StackPanel Grid.Column="1" Spacing="2">
+                                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                                    <TextBlock
+                                                        Text="{x:Bind Description}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Opacity="0.6"
+                                                        TextWrapping="Wrap" />
+                                                    <TextBlock
+                                                        Text="{x:Bind FailureReason}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                                        TextWrapping="Wrap"
+                                                        Visibility="{x:Bind Passed, Converter={StaticResource BoolToInverseVisibilityConverter}}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </PivotItem>
+
+            <PivotItem Header="Signing keys (JWKS)">
+                <Grid>
+                    <!-- Empty state -->
+                    <StackPanel
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="12"
+                        Visibility="{x:Bind ViewModel.Explorer.ShowEmptyState, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <FontIcon Glyph="&#xE72E;" FontSize="52" Opacity="0.25" HorizontalAlignment="Center" />
+                        <TextBlock
+                            Text="Fill in the JWKS URI to list the provider's signing keys. With a token pasted, the key that signed it is highlighted."
+                            Style="{StaticResource BodyTextBlockStyle}"
+                            Opacity="0.45"
+                            HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <!-- Loading -->
+                    <ProgressRing
+                        IsActive="{x:Bind ViewModel.Explorer.IsBusy, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.Explorer.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        Width="36" Height="36"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+
+                    <!-- Error -->
+                    <InfoBar
+                        IsOpen="{x:Bind ViewModel.Explorer.ErrorMessage, Mode=OneWay, Converter={StaticResource StringToBoolConverter}}"
+                        Severity="Error"
+                        Title="Could not fetch JWKS"
+                        VerticalAlignment="Top"
+                        IsClosable="True">
+                        <InfoBar.Content>
+                            <TextBlock
+                                Text="{x:Bind ViewModel.Explorer.ErrorMessage, Mode=OneWay}"
+                                TextWrapping="Wrap"
+                                IsTextSelectionEnabled="True" />
+                        </InfoBar.Content>
+                    </InfoBar>
+
+                    <!-- Result -->
+                    <ScrollViewer
+                        VerticalScrollBarVisibility="Auto"
+                        Visibility="{x:Bind ViewModel.Explorer.HasResult, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel Spacing="12">
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.Explorer.Keys, Mode=OneWay}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ExplorerKey">
+                                        <Border
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{x:Bind MatchesToken, Converter={StaticResource MatchBorderBrushConverter}}"
+                                            BorderThickness="2"
+                                            CornerRadius="8"
+                                            Padding="16"
+                                            Width="440"
+                                            Margin="0,0,12,12">
+                                            <StackPanel Spacing="10">
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <FontIcon
+                                                        Grid.Column="0"
+                                                        Glyph="&#xE72E;"
+                                                        FontSize="18"
+                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                        VerticalAlignment="Center" />
+
+                                                    <TextBlock
+                                                        Grid.Column="1"
+                                                        Text="{x:Bind KeyId}"
+                                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                        FontFamily="Cascadia Code, Consolas, Courier New"
+                                                        TextWrapping="Wrap"
+                                                        VerticalAlignment="Center" />
+                                                </Grid>
+
+                                                <Border
+                                                    Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}"
+                                                    CornerRadius="4"
+                                                    Padding="8,3"
+                                                    HorizontalAlignment="Left"
+                                                    Visibility="{x:Bind MatchesToken, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                                                        <TextBlock
+                                                            Text="Matches token kid"
+                                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                                            Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <ItemsControl ItemsSource="{x:Bind Details}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:KeyDetail">
+                                                            <Grid ColumnSpacing="10" Padding="0,3,0,3">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="110" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock
+                                                                    Grid.Column="0"
+                                                                    Text="{x:Bind Label}"
+                                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                                    Opacity="0.6" />
+                                                                <TextBlock
+                                                                    Grid.Column="1"
+                                                                    Text="{x:Bind Value}"
+                                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                                    FontFamily="Cascadia Code, Consolas, Courier New"
+                                                                    TextWrapping="Wrap"
+                                                                    IsTextSelectionEnabled="True" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12">
+                                <StackPanel Spacing="8">
+                                    <Grid>
+                                        <TextBlock Text="Raw JSON" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" VerticalAlignment="Center" />
+                                        <Button HorizontalAlignment="Right" Click="CopyJwks_Click" ToolTipService.ToolTip="Copy to clipboard" Padding="6">
+                                            <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                                        </Button>
                                     </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                                    <TextBlock
+                                        Text="{x:Bind ViewModel.Explorer.RawJson, Mode=OneWay}"
+                                        FontFamily="Cascadia Code, Consolas, Courier New"
+                                        FontSize="12"
+                                        TextWrapping="Wrap"
+                                        IsTextSelectionEnabled="True" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </ScrollViewer>
-                </Border>
-            </Grid>
-        </Grid>
+                </Grid>
+            </PivotItem>
+        </Pivot>
     </Grid>
 </Page>

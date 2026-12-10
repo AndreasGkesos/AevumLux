@@ -32,12 +32,34 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
         {
             ErrorMessage = null;
             JwksUri = await _providerPicker.ResolveJwksUriAsync(value);
+            LoadKeysIfOpen();
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not resolve JWKS URI for saved provider. ProviderUrl={ProviderUrl}", value.IssuerUrl);
             ErrorMessage = $"Couldn't find a JWKS URI for '{value.Name}': {ex.Message}";
         }
+    }
+
+    /// <summary>The provider's signing keys, shown on the second tab.</summary>
+    public JwksExplorerViewModel Explorer { get; }
+
+    // Keys on screen belong to one JWKS URI, and the highlighted one to one token.
+    partial void OnJwksUriChanged(string value) => Explorer.Reset();
+
+    partial void OnRawTokenChanged(string value) => Explorer.Reset();
+
+    /// <summary>Set by the page. The keys are only fetched while someone is looking at them.</summary>
+    [ObservableProperty]
+    private bool _isKeysTabOpen;
+
+    partial void OnIsKeysTabOpenChanged(bool value) => LoadKeysIfOpen();
+
+    /// <summary>Fetches the keys if their tab is open, a JWKS URI is filled in and they aren't loaded yet.</summary>
+    public void LoadKeysIfOpen()
+    {
+        if (IsKeysTabOpen && !Explorer.HasResult && !Explorer.IsBusy && !IsBusy && !string.IsNullOrWhiteSpace(JwksUri))
+            _ = Explorer.LoadAsync(JwksUri.Trim(), RawToken, CancellationToken.None);
     }
 
     [ObservableProperty]
@@ -77,8 +99,9 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
 
     public ObservableCollection<ValidationCheck> Checks { get; } = [];
 
-    public TokenValidatorViewModel(ITokenValidationService tokenValidationService, ISessionHistoryService sessionHistory, ILogger<TokenValidatorViewModel> logger, ProviderPicker providerPicker)
+    public TokenValidatorViewModel(ITokenValidationService tokenValidationService, ISessionHistoryService sessionHistory, ILogger<TokenValidatorViewModel> logger, ProviderPicker providerPicker, JwksExplorerViewModel explorer)
     {
+        Explorer = explorer;
         _providerPicker = providerPicker;
         _tokenValidationService = tokenValidationService;
         _sessionHistory = sessionHistory;
@@ -120,6 +143,8 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
             IsTokenValid = result.IsValid;
             Summary = result.Summary;
             HasResult = true;
+
+            await Explorer.LoadAsync(jwksUri, token, cancellationToken);
 
             verdict = result.IsValid ? "Passed" : "Failed";
             outcome = new { valid = result.IsValid, summary = result.Summary, checks = result.Checks };

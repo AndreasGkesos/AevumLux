@@ -25,6 +25,5 @@ public enum SessionEntryType
     DiscoveryFetched,
     TokenValidated,
     FlowSimulated,
-    ClaimsInspected,
     TokenAction
 }

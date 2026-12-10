@@ -68,33 +68,6 @@
 
                 <!-- Tier 2: informational / nice-to-have -->
                 <NavigationViewItem
-                    Tag="ClaimsInspector"
-                    Content="Claims Inspector"
-                    ToolTipService.ToolTip="Inspect and categorise token claims">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE946;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-
-                <NavigationViewItem
-                    Tag="JwksExplorer"
-                    Content="JWKS Explorer"
-                    ToolTipService.ToolTip="Explore and understand JSON Web Key Sets">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE72E;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-
-                <NavigationViewItem
-                    Tag="ScopeAnalyser"
-                    Content="Scope Analyser"
-                    ToolTipService.ToolTip="Understand what each scope grants">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8EF;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-
-                <NavigationViewItem
                     Tag="TokenDiff"
                     Content="Token Diff"
                     ToolTipService.ToolTip="Compare two tokens side by side">

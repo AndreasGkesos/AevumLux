@@ -5,9 +5,6 @@ using AevumLux.Views.TokenActions;
 using AevumLux.Views.TokenValidator;
 using AevumLux.Views.FlowSimulator;
 using AevumLux.Views.FlowExplanations;
-using AevumLux.Views.ClaimsInspector;
-using AevumLux.Views.JwksExplorer;
-using AevumLux.Views.ScopeAnalyser;
 using AevumLux.Views.TokenDiff;
 using AevumLux.Views.ProviderManager;
 using AevumLux.Views.SessionHistory;
@@ -34,9 +31,6 @@ public sealed partial class ShellWindow : Window
         ["TokenActions"] = typeof(TokenActionsPage),
         ["FlowSimulator"] = typeof(FlowSimulatorPage),
         ["FlowExplanations"] = typeof(FlowExplanationsPage),
-        ["ClaimsInspector"] = typeof(ClaimsInspectorPage),
-        ["JwksExplorer"] = typeof(JwksExplorerPage),
-        ["ScopeAnalyser"] = typeof(ScopeAnalyserPage),
         ["TokenDiff"] = typeof(TokenDiffPage),
         ["ProviderManager"] = typeof(ProviderManagerPage),
         ["SessionHistory"] = typeof(SessionHistoryPage),

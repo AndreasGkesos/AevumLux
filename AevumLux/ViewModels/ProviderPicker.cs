@@ -5,7 +5,7 @@ using AevumLux.Core.Services.Interfaces;
 namespace AevumLux.ViewModels;
 
 /// <summary>
-/// Shared helper behind every "pick a saved provider" dropdown (Discovery Explorer, JWKS Explorer,
+/// Shared helper behind every "pick a saved provider" dropdown (Discovery Explorer, Token Validator,
 /// Token Validator, Flow Simulator). Picking a provider only autofills editable fields — it is a
 /// convenience, never the only way to fill them in.
 /// </summary>

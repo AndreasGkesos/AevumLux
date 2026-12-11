@@ -50,7 +50,7 @@ Using EF Core's in-memory provider means every server start begins from nothing 
 
 ## Why one client can have a different token lifetime than another
 
-`cc-expired-tokens`' client sets a 5-second access token lifetime via OpenIddict's per-identity `ClaimsIdentity.SetAccessTokenLifetime`, applied only when that specific client_id signs in — every other client on this same running server keeps the normal 15-minute default set at the server level. This is what lets a scenario like "already-expired tokens" coexist with all the happy-path scenarios on one always-on process, instead of needing its own restart with a different server-wide setting.
+`cc-expired-tokens`' client sets a 1-second access token lifetime via OpenIddict's per-identity `ClaimsIdentity.SetAccessTokenLifetime`, applied only when that specific client_id signs in — every other client on this same running server keeps the normal 15-minute default set at the server level. This is what lets a scenario like "already-expired tokens" coexist with all the happy-path scenarios on one always-on process, instead of needing its own restart with a different server-wide setting.
 
 ---
 

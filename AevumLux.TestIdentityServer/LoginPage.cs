@@ -37,7 +37,7 @@ internal static class LoginPage
         }
 
         var userCodeField = requireUserCode
-            ? """<label for="user_code">Code shown in Flow Simulator's "User Verification" step</label><input type="text" id="user_code" name="user_code" autocomplete="off" style="text-transform: uppercase;" />"""
+            ? """<label for="user_code">User code, shown in Flow Simulator under "Identity provider issues the device and user codes"</label><input type="text" id="user_code" name="user_code" autocomplete="off" style="text-transform: uppercase;" />"""
             : string.Empty;
 
         return $$"""

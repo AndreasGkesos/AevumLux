@@ -39,8 +39,8 @@ public sealed class ScenarioClient
 
     /// <summary>
     /// Which grant types this client may use. "client_credentials", "authorization_code",
-    /// "refresh_token", "device_code" and "password" (ROPC — handled manually, OpenIddict
-    /// deliberately dropped native support for it) are supported. Defaults to
+    /// "refresh_token", "device_code", "password" (ROPC) and
+    /// "implicit" are supported. Defaults to
     /// client_credentials for backward compatibility with the existing cc- scenarios.
     /// </summary>
     public List<string> GrantTypes { get; set; } = ["client_credentials"];
@@ -84,7 +84,7 @@ public sealed class ScenarioClient
     /// Overrides the access token lifetime for tokens issued to this specific client, via
     /// OpenIddict's per-identity ClaimsIdentity.SetAccessTokenLifetime — independent of every
     /// other client on this same server. Null means "use the server default" (15 minutes).
-    /// Only cc-expired-tokens sets this (to 5 seconds); everything else is null, which is what
+    /// Only cc-expired-tokens sets this (to 1 second); everything else is null, which is what
     /// lets every scenario's clients coexist on one always-running server instead of each
     /// needing its own process with its own server-wide lifetime.
     /// </summary>

@@ -1,0 +1,95 @@
+<UserControl
+    x:Class="AevumLux.Views.FlowExplanations.DeviceCodeGuide"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:AevumLux.Controls">
+
+    <!-- The code shown comes from the projects under samples/device-code. -->
+    <UserControl.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+            <Setter Property="FontSize" Value="21" />
+            <Setter Property="Margin" Value="0,16,0,0" />
+        </Style>
+        <Style x:Key="Sub" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+        </Style>
+        <Style x:Key="Check" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="10">
+        <TextBlock Style="{StaticResource Body}" Text="For devices where typing a password is awkward or impossible: TVs, command-line tools, machines with no browser. The device shows a short code; the person opens a web page on their phone or computer, signs in there and types it. Meanwhile the device keeps asking the server whether they have finished." />
+        <Button Content="First see it work: open in Flow Simulator" Click="OpenSimulator_Click" />
+        <TextBlock Style="{StaticResource Body}" Text="If it says the test server isn't running, press Start there." />
+        <TextBlock Style="{StaticResource Heading}" Text="Before you start" />
+        <TextBlock Style="{StaticResource Body}" Text="• The .NET 10 SDK&#10;• In the commands, Microsoft.Bcl.Cryptography is added only to replace an older copy that has a known security flaw&#10;• Node.js 20 or later, only for the TypeScript client&#10;• Stop the servers of any other guide first: they use the same ports&#10;• If PowerShell refuses to run npm or npx, run once: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned" />
+        <TextBlock Style="{StaticResource Heading}" Text="1. Build the identity server" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="mkdir MyDevice&#10;cd MyDevice&#10;dotnet new web -n IdentityServer -f net10.0&#10;cd IdentityServer&#10;dotnet add package OpenIddict.AspNetCore --version 7.10.1&#10;dotnet add package OpenIddict.EntityFrameworkCore --version 7.10.1&#10;dotnet add package Microsoft.EntityFrameworkCore.InMemory --version 10.0.16&#10;dotnet add package Microsoft.Bcl.Cryptography --version 10.0.16" />
+        <TextBlock Style="{StaticResource Sub}" Text="Add the users, the login page and the page for the code" />
+        <controls:CodeSample Caption="New file: IdentityServer/Users.cs" File="auth-code-pkce\IdentityServer\Users.cs" />
+        <controls:CodeSample Caption="New file: IdentityServer/LoginPage.cs" File="auth-code-pkce\IdentityServer\LoginPage.cs" />
+        <controls:CodeSample Caption="New file: IdentityServer/VerifyPage.cs" File="device-code\IdentityServer\VerifyPage.cs" />
+        <TextBlock Style="{StaticResource Sub}" Text="Replace Program.cs" />
+        <controls:CodeSample Caption="Replace: IdentityServer/Program.cs" File="device-code\IdentityServer\Program.cs" />
+        <TextBlock Style="{StaticResource Body}" Text="The important part is that opening a link never approves anything: the person sees who is asking and presses Allow. In IdentityServer, this is a client with AllowedGrantTypes = DeviceFlow, and its UI provides these pages." />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="http://localhost:5200/.well-known/openid-configuration includes a device_authorization_endpoint. Leave the server running." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Heading}" Text="2. Test your server with Flow Simulator" />
+        <TextBlock Style="{StaticResource Body}" Text="Open Flow Simulator, choose the flow Device Code, don't pick a saved provider, and type:" />
+        <controls:CodeSample Caption="Values for Flow Simulator" Text="Issuer URL:    http://localhost:5200&#10;Client ID:     my-device&#10;Scope:         openid profile offline_access api&#10;Client secret: (leave empty)" />
+        <TextBlock Style="{StaticResource Body}" Text="Press Run. A window opens on your server: sign in as alice with password alice-password, type the code shown in the simulator's step, press Continue, then Allow, and close the window." />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="The poll succeeds and an access token appears. Run it again and press Refuse to see access_denied." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Heading}" Text="3. Build the API" />
+        <TextBlock Style="{StaticResource Body}" Text="The same API as in Authorization Code + PKCE. It checks the token's signature, iss, aud, expiry, type and scope, and doesn't care which flow produced it. If you already built it, just run it, and restart it if it was running while you changed identity servers.&#10;In a second terminal, inside the same folder:" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet new web -n Api -f net10.0&#10;cd Api&#10;dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer --version 10.0.16&#10;dotnet add package Microsoft.Bcl.Cryptography --version 10.0.16" />
+        <controls:CodeSample Caption="Replace: Api/Program.cs" File="auth-code-pkce\Api\Program.cs" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="It listens on http://localhost:5100. curl.exe -i http://localhost:5100/orders answers 401." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Heading}" Text="4. Build the device" />
+        <TextBlock Style="{StaticResource Body}" Text="In a third terminal, inside MyDevice:" />
+        <SelectorBar x:Name="AppType" SelectionChanged="AppType_SelectionChanged">
+            <SelectorBarItem Text="C# (.NET console)" IsSelected="True" />
+            <SelectorBarItem Text="TypeScript (Node.js)" />
+        </SelectorBar>
+        <StackPanel x:Name="CSharp" Spacing="10">
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet new console -n Device -f net10.0&#10;cd Device" />
+        <controls:CodeSample Caption="Replace: Device/Program.cs" File="device-code\Device\Program.cs" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="An address and a code. Open the address in your browser, sign in as alice, type the code and press Allow. Within a few seconds the terminal says the API answered 200." /></StackPanel></Border>
+        </StackPanel>
+        <StackPanel x:Name="TypeScript" Spacing="10" Visibility="Collapsed">
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="mkdir Device-ts&#10;cd Device-ts&#10;npm init -y&#10;npm install -D tsx@4 @types/node" />
+        <controls:CodeSample Caption="New file: Device-ts/device.ts" File="device-code\Device-ts\device.ts" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="npx tsx device.ts" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="An address and a code. Open the address in your browser, sign in as alice, type the code and press Allow. Within a few seconds the terminal says the API answered 200." /></StackPanel></Border>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Heading}" Text="5. What happens at each step" />
+        <controls:CodeSample Caption="On the wire: the device asks for a code" Text="POST /connect/device&#10;  client_id=my-device&amp;scope=openid profile offline_access api&#10;&#10;200 { device_code, user_code, verification_uri, expires_in }" />
+        <controls:CodeSample Caption="On the wire: the device polls" Text="POST /connect/token&#10;  grant_type=urn:ietf:params:oauth:grant-type:device_code&amp;device_code=...&amp;client_id=my-device&#10;&#10;400 { error: authorization_pending }     until the person approves&#10;200 { access_token, id_token, refresh_token }" />
+        <TextBlock Style="{StaticResource Body}" Text="device_code is the device's secret and is never shown. user_code is the short one the person types. Wait the interval the server gives, 5 seconds if it gives none, and add 5 after slow_down." />
+        <TextBlock Style="{StaticResource Heading}" Text="6. When it fails" />
+        <TextBlock Style="{StaticResource Sub}" Text="authorization_pending" />
+        <TextBlock Style="{StaticResource Body}" Text="Not an error: the person hasn't finished. Keep polling." />
+        <TextBlock Style="{StaticResource Sub}" Text="expired_token" />
+        <TextBlock Style="{StaticResource Body}" Text="They took too long. Start again with a new code." />
+        <TextBlock Style="{StaticResource Sub}" Text="access_denied" />
+        <TextBlock Style="{StaticResource Body}" Text="They pressed Refuse." />
+        <TextBlock Style="{StaticResource Sub}" Text="invalid_client or unauthorized_client" />
+        <TextBlock Style="{StaticResource Body}" Text="The client ID is wrong or may not use this flow. Google also requires a client secret here." />
+        <TextBlock Style="{StaticResource Sub}" Text="The address field is missing" />
+        <TextBlock Style="{StaticResource Body}" Text="Google calls it verification_url, from before the standard." />
+        <TextBlock Style="{StaticResource Heading}" Text="7. Before using this for real" />
+        <TextBlock Style="{StaticResource Body}" Text="• Beware of device code phishing: an attacker starts the flow and persuades someone else to type the code. Show clearly who is asking, tell people to enter only a code from their own device, and enable this flow only for clients that need it.&#10;• Limit wrong code attempts, and keep codes short-lived.&#10;• Store the refresh token where only that user can read it.&#10;• HTTPS everywhere, certificates that survive a restart, a database and real users." />
+    </StackPanel>
+</UserControl>

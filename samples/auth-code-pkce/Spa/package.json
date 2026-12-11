@@ -1,0 +1,11 @@
+{
+  "name": "auth-code-pkce-spa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 7890 --strictPort",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": { "oidc-client-ts": "^3.1.0" },
+  "devDependencies": { "typescript": "^5.6.0", "vite": "^6.0.0" }
+}

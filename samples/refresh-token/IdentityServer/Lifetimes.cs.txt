@@ -1,0 +1,4 @@
+        // Short, so you can watch a renewal happen. Use about an hour or less in production.
+        options.SetAccessTokenLifetime(TimeSpan.FromMinutes(2));
+        // How long a user can stay away before having to sign in again.
+        options.SetRefreshTokenLifetime(TimeSpan.FromDays(14));

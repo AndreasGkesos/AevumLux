@@ -2,10 +2,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace AevumLux.Views.FlowSimulator;
 
-/// <summary>Code-behind for the Flow Simulator page. Only switches between the setup tabs.</summary>
+/// <summary>Code-behind for the Flow Simulator page. Switches between the setup tabs, opens a requested scenario and keeps the
+/// page between visits.</summary>
 public sealed partial class FlowSimulatorPage : Page
 {
     public FlowSimulatorViewModel ViewModel { get; }
@@ -14,6 +16,18 @@ public sealed partial class FlowSimulatorPage : Page
     {
         ViewModel = App.Services.GetRequiredService<FlowSimulatorViewModel>();
         InitializeComponent();
+    }
+
+    private bool _visited;
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is string scenarioId)
+            _ = ViewModel.SelectScenarioAsync(scenarioId);
+        else if (e.NavigationMode != NavigationMode.New || _visited)
+            _ = ViewModel.ReloadProvidersAsync();
+        _visited = true;
     }
 
     private void SetupTabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)

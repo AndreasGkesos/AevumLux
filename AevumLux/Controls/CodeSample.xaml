@@ -1,0 +1,19 @@
+<UserControl
+    x:Class="AevumLux.Controls.CodeSample"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8,12,12">
+        <StackPanel Spacing="6">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="CaptionBlock" Style="{StaticResource CaptionTextBlockStyle}" FontSize="13" Opacity="0.6" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Button Grid.Column="1" Content="Copy" Click="Copy_Click" Padding="10,2" />
+            </Grid>
+            <TextBlock x:Name="Code" FontFamily="Cascadia Code, Consolas, Courier New" FontSize="13" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -40,8 +40,21 @@ public sealed partial class ShellWindow : Window
     private readonly IAppSettingsService _appSettings = App.Services.GetRequiredService<IAppSettingsService>();
     private NavigationViewItem? _flowExplanationsItem;
 
+    /// <summary>The app's window, for a page that needs to send the user to another one.</summary>
+    public static ShellWindow? Instance { get; private set; }
+
+    private string? _scenarioToOpen;
+
+    /// <summary>Goes to Flow Simulator with a test scenario already selected.</summary>
+    public void OpenFlowSimulator(string scenarioId)
+    {
+        _scenarioToOpen = scenarioId;
+        NavView.SelectedItem = NavView.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "FlowSimulator");
+    }
+
     public ShellWindow()
     {
+        Instance = this;
         InitializeComponent();
         TrySetMicaBackdrop();
         ExtendsContentIntoTitleBar = true;
@@ -95,8 +108,11 @@ public sealed partial class ShellWindow : Window
 
     private void NavigateTo(string tag)
     {
-        if (_pageMap.TryGetValue(tag, out var pageType))
-            ContentFrame.Navigate(pageType);
+        if (!_pageMap.TryGetValue(tag, out var pageType))
+            return;
+
+        ContentFrame.Navigate(pageType, pageType == typeof(FlowSimulatorPage) ? _scenarioToOpen : null);
+        _scenarioToOpen = null;
     }
 
     private void TrySetMicaBackdrop()

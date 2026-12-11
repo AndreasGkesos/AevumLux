@@ -44,6 +44,24 @@
     <ProjectReference Include="..\AevumLux.Core\AevumLux.Core.csproj" />
   </ItemGroup>
 
+  <!-- The sample code the Flow Explanations page shows, copied from the projects under samples/. -->
+  <ItemGroup>
+    <Content Include="..\samples\auth-code-pkce\IdentityServer\*.cs" Link="Guides\auth-code-pkce\IdentityServer\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\auth-code-pkce\Api\Program.cs" Link="Guides\auth-code-pkce\Api\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\auth-code-pkce\WebApp\Program.cs" Link="Guides\auth-code-pkce\WebApp\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\auth-code-pkce\Spa\index.html" Link="Guides\auth-code-pkce\Spa\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\auth-code-pkce\Spa\src\*.ts" Link="Guides\auth-code-pkce\Spa\src\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\client-credentials\IdentityServer\Program.cs" Link="Guides\client-credentials\IdentityServer\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\client-credentials\Worker\Program.cs" Link="Guides\client-credentials\Worker\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\client-credentials\Worker-ts\worker.ts" Link="Guides\client-credentials\Worker-ts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\refresh-token\IdentityServer\Lifetimes.cs.txt" Link="Guides\refresh-token\IdentityServer\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\refresh-token\WebApp\Program.cs" Link="Guides\refresh-token\WebApp\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\refresh-token\Spa\src\renew.ts" Link="Guides\refresh-token\Spa\src\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\device-code\IdentityServer\*.cs" Link="Guides\device-code\IdentityServer\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\device-code\Device\Program.cs" Link="Guides\device-code\Device\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\samples\device-code\Device-ts\device.ts" Link="Guides\device-code\Device-ts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Remove="Assets\**" />
     <Content Include="Assets\**">

@@ -1,0 +1,81 @@
+<UserControl
+    x:Class="AevumLux.Views.FlowExplanations.RefreshGuide"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:AevumLux.Controls">
+
+    <!-- The code shown comes from the projects under samples/refresh-token. -->
+    <UserControl.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+            <Setter Property="FontSize" Value="21" />
+            <Setter Property="Margin" Value="0,16,0,0" />
+        </Style>
+        <Style x:Key="Sub" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+        </Style>
+        <Style x:Key="Check" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="10">
+        <TextBlock Style="{StaticResource Body}" Text="Access tokens are short-lived so a stolen one stops working soon. A refresh token lets your app get a new access token without sending the user to sign in again. It isn't a way to sign in by itself: it is something you add to another flow." />
+        <TextBlock Style="{StaticResource Body}" Text="This guide continues from Authorization Code + PKCE. Build that one first, then make the changes below." />
+        <Button Content="First see it work: get a refresh token in Flow Simulator" Click="OpenSimulator_Click" />
+        <TextBlock Style="{StaticResource Body}" Text="Sign in there, copy the refresh_token from the token response, change the flow to Refresh Token, paste it and run." />
+        <TextBlock Style="{StaticResource Heading}" Text="1. Change the identity server" />
+        <TextBlock Style="{StaticResource Body}" Text="It already issues refresh tokens: the client may use the flow, and the app asks for offline_access. Set how long tokens last. In IdentityServer/Program.cs, paste these lines inside AddServer, just above options.UseAspNetCore():&#10;Then stop the server with Ctrl+C and start it again." />
+        <controls:CodeSample Caption="Add to: IdentityServer/Program.cs" File="refresh-token\IdentityServer\Lifetimes.cs.txt" />
+        <TextBlock Style="{StaticResource Body}" Text="OpenIddict rotates refresh tokens by default: each use returns a new one and retires the old one, with a 30 second grace period for retries. In Duende IdentityServer you choose it with RefreshTokenUsage = OneTimeOnly; its default reuses the token." />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
+        <TextBlock Style="{StaticResource Heading}" Text="2. Test your server with Flow Simulator" />
+        <TextBlock Style="{StaticResource Body}" Text="1. Run Authorization Code + PKCE with your own values, as in that guide.&#10;2. In the token response, copy the value of refresh_token.&#10;3. Change the flow to Refresh Token, paste it into Refresh Token, and run." />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="A new access token and a new refresh token, with expires_in about 120.&#10;Wait more than 30 seconds and run again with the same old token: invalid_grant. The server treats reuse as theft, so the newer token from step 3 stops working too." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Heading}" Text="3. The API" />
+        <TextBlock Style="{StaticResource Body}" Text="Nothing changes. One thing that surprises people: ASP.NET accepts a token for 5 minutes after it expires, to allow for clock differences. To see a 401 sooner, add options.TokenValidationParameters.ClockSkew = TimeSpan.Zero; inside AddJwtBearer in Api/Program.cs and restart the API." />
+        <TextBlock Style="{StaticResource Heading}" Text="4. Change your app" />
+        <SelectorBar x:Name="AppType" SelectionChanged="AppType_SelectionChanged">
+            <SelectorBarItem Text="Server web app (C#, ASP.NET Core)" IsSelected="True" />
+            <SelectorBarItem Text="Single-page app (TypeScript)" />
+        </SelectorBar>
+        <StackPanel x:Name="CSharp" Spacing="10">
+        <TextBlock Style="{StaticResource Body}" Text="ASP.NET saves the refresh token but never uses it. This version checks on each request, and renews a minute before the access token expires." />
+        <controls:CodeSample Caption="Replace: WebApp/Program.cs (stop it first with Ctrl+C)" File="refresh-token\WebApp\Program.cs" />
+        <controls:CodeSample Caption="In the WebApp folder" Text="dotnet run" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text='Open http://localhost:7890 and sign in. After a bit more than a minute, open http://localhost:7890/call-api. It answers 200, and the terminal says "Access token renewed".&#10;Restart the identity server and wait another minute: the renewal fails, the terminal says &quot;Refresh failed&quot;, and you are sent back through sign-in. The new server has new keys, so this may show &quot;Sign-in failed&quot; or a 401 at first. Restart the web app and the API to clear it.' /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Body}" Text="Two requests arriving at the same moment can both try to renew. The 30 second grace period covers that here; a busy app should allow only one refresh at a time per user." />
+        </StackPanel>
+        <StackPanel x:Name="TypeScript" Spacing="10" Visibility="Collapsed">
+        <TextBlock Style="{StaticResource Body}" Text="oidc-client-ts already renews by itself when it has a refresh token. What your app must add is handling the case where it can't." />
+        <controls:CodeSample Caption="New file: Spa/src/renew.ts" File="refresh-token\Spa\src\renew.ts" />
+        <TextBlock Style="{StaticResource Body}" Text="Then add this line with the other imports at the top of Spa/src/main.ts:" />
+        <controls:CodeSample Caption="Add to: Spa/src/main.ts" Text='import "./renew";' />
+        <controls:CodeSample Caption="In the Spa folder, after stopping the app with Ctrl+C" Text="npm run dev" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text='Sign in and wait about a minute without reloading. The page says "Token renewed at ...".&#10;These tokens are kept in memory, so reloading the page signs in again.' /></StackPanel></Border>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Heading}" Text="5. What happens at each step" />
+        <controls:CodeSample Caption="On the wire" Text="POST /connect/token&#10;  grant_type=refresh_token&amp;refresh_token=...&amp;client_id=my-app&#10;&#10;200 { access_token, id_token, refresh_token, expires_in }" />
+        <TextBlock Style="{StaticResource Body}" Text="A confidential client also sends its secret. Always store the new refresh token if one comes back. A refresh may ask for fewer scopes than before, never more." />
+        <TextBlock Style="{StaticResource Heading}" Text="6. When it fails" />
+        <TextBlock Style="{StaticResource Sub}" Text="invalid_grant" />
+        <TextBlock Style="{StaticResource Body}" Text="The refresh token expired, was revoked, was already used, or the server restarted. Send the user to sign in again; retrying won't help." />
+        <TextBlock Style="{StaticResource Sub}" Text="No refresh_token in the response" />
+        <TextBlock Style="{StaticResource Body}" Text="The app didn't ask for offline_access, or the client isn't allowed the flow. Google uses access_type=offline instead of the scope." />
+        <TextBlock Style="{StaticResource Sub}" Text="Users are signed out at random" />
+        <TextBlock Style="{StaticResource Body}" Text="Two parts of the app are refreshing at once, or the new refresh token isn't being stored." />
+        <TextBlock Style="{StaticResource Sub}" Text="The API accepts an expired token" />
+        <TextBlock Style="{StaticResource Body}" Text="The 5 minute clock tolerance described above." />
+        <TextBlock Style="{StaticResource Heading}" Text="7. Before using this for real" />
+        <TextBlock Style="{StaticResource Body}" Text="• Treat a refresh token like a password: encrypted, never in a URL or a log.&#10;• Revoke it at sign-out.&#10;• In a browser app, any script on the page can reach it. A small backend that keeps the tokens (the &quot;backend for frontend&quot; pattern) avoids that.&#10;• Set an absolute lifetime, so a session can't be renewed forever." />
+    </StackPanel>
+</UserControl>

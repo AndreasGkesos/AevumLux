@@ -1,254 +1,194 @@
 <Page
     x:Class="AevumLux.Views.FlowExplanations.FlowExplanationsPage"
+    NavigationCacheMode="Required"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:AevumLux.Views.FlowExplanations">
+
+    <Page.Resources>
+        <Style x:Key="PageBodyTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+        <Style x:Key="PageBodyStrongTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+        <Style x:Key="PageCaptionTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+    </Page.Resources>
 
     <Grid RowSpacing="0">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <!-- Page header -->
-        <StackPanel Grid.Row="0" Padding="24,24,24,0" Spacing="2">
+        <StackPanel Grid.Row="0" Padding="24,24,24,0" Spacing="2" MaxWidth="1148">
             <TextBlock Text="Flow Explanations" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock
-                Text="A reference for the six OAuth 2.0 / OIDC flows Flow Simulator can run — what each is, where it's used in the real world, and the exact request/response contract. Nothing on this page runs anything; go to Flow Simulator to actually try one."
-                Style="{StaticResource BodyTextBlockStyle}"
+                Text="The six OAuth 2.0 / OIDC flows Flow Simulator can run. Four have a guide for building them yourself; Implicit and Password explain how to move away. Nothing on this page runs anything; go to Flow Simulator to try one."
+                Style="{StaticResource PageBodyTextBlockStyle}"
                 Opacity="0.6"
                 TextWrapping="Wrap" />
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1" Padding="24,16,24,24">
-            <StackPanel Spacing="20" MaxWidth="820" HorizontalAlignment="Left">
+        <SelectorBar Grid.Row="1" Margin="16,8,16,0" MaxWidth="1116" HorizontalAlignment="Stretch" SelectionChanged="Flow_SelectionChanged">
+            <SelectorBarItem Text="Start here" IsSelected="True" />
+            <SelectorBarItem Text="Client Credentials" />
+            <SelectorBarItem Text="Authorization Code + PKCE" />
+            <SelectorBarItem Text="Refresh Token" />
+            <SelectorBarItem Text="Device Code" />
+            <SelectorBarItem Text="Implicit" />
+            <SelectorBarItem Text="Password (ROPC)" />
+        </SelectorBar>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" Padding="24,16,24,24" SizeChanged="Scroller_SizeChanged">
+            <StackPanel x:Name="Column" Spacing="20">
+
+                <Border x:Name="StartTab" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Which flow do you need?" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Text="A single-page app (React, Angular, Vue)" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource PageBodyStrongTextBlockStyle}" Text="Authorization Code + PKCE" TextWrapping="Wrap" />
+                        </Grid>
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Text="A web app with a server" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource PageBodyStrongTextBlockStyle}" Text="Authorization Code + PKCE, with a client secret" TextWrapping="Wrap" />
+                        </Grid>
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Text="A desktop or mobile app" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource PageBodyStrongTextBlockStyle}" Text="Authorization Code + PKCE, in the system browser" TextWrapping="Wrap" />
+                        </Grid>
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Text="A TV, or a tool on a machine with no browser" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource PageBodyStrongTextBlockStyle}" Text="Device Code" TextWrapping="Wrap" />
+                        </Grid>
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Text="A service or scheduled job, with no user" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource PageBodyStrongTextBlockStyle}" Text="Client Credentials" TextWrapping="Wrap" />
+                        </Grid>
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Text="Keeping a user signed in" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource PageBodyStrongTextBlockStyle}" Text="Refresh Token, added to one of the above" TextWrapping="Wrap" />
+                        </Grid>
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Text="Maintaining an old app that uses Implicit or Password" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource PageBodyStrongTextBlockStyle}" Text="Don't build these. Their tabs say how to move away" TextWrapping="Wrap" />
+                        </Grid>
+                        <TextBlock Text="How to use this guide" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" />
+                        <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Text="1. Pick your case above, and open that flow's tab.&#10;2. See it work first: press the button there to run it in Flow Simulator against the bundled test server, and read each step.&#10;3. Build it yourself by following the tab: identity server, API and app.&#10;4. Debug it: run Flow Simulator against your own server and compare." TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource PageCaptionTextBlockStyle}" Opacity="0.7" Text="New to this? Start with Authorization Code + PKCE: Refresh Token builds on it." TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
 
                 <!-- ================= Client Credentials ================= -->
-                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="Client Credentials" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap">
-                            Machine-to-machine authentication — no user, no browser. A backend service or job authenticates as <Run FontStyle="Italic">itself</Run>, using its own client ID and secret, to call an API on its own behalf rather than a person's.
-                        </TextBlock>
-
-                        <TextBlock Text="Used for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            A nightly batch job, a server-to-server integration, a CI pipeline calling a protected API — anywhere the caller is a system, not a human sitting at a browser.
-                        </TextBlock>
-
-                        <TextBlock Text="What happens" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            One HTTP request. The app POSTs directly to the token endpoint with its client_id and client_secret; the server verifies them and, if valid, returns an access token immediately. There is no redirect, no browser, no second step.
-                        </TextBlock>
-
-                        <TextBlock Text="Watch out for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            Send the access token as 'Authorization: Bearer', over HTTPS only and never in the URL. Anyone holding it can use it, so don't log it. The API must check its signature, issuer, audience and expiry.
-                        </TextBlock>
-
-                        <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">
-                            <StackPanel Spacing="4">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap">
-                                    POST /token
-                                    grant_type=client_credentials&amp;client_id=...&amp;client_secret=...&amp;scope=...
-                                </TextBlock>
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" Text="Returns: access_token, token_type, expires_in, scope" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Border>
+                <local:ClientCredentialsGuide x:Name="ClientCredentialsTab" Visibility="Collapsed" />
 
                 <!-- ================= Authorization Code + PKCE ================= -->
-                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="Authorization Code + PKCE" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap">
-                            The flow used when a real person is present: a user signs in through a browser, consents, and the app receives a short-lived authorization code it exchanges for tokens. PKCE (Proof Key for Code Exchange) adds an app-generated secret — the code_verifier — that only the app which started the flow knows, so a stolen authorization code alone can't be redeemed by someone else.
-                        </TextBlock>
-
-                        <TextBlock Text="Used for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            Any app with a login screen — web app, desktop app, mobile app. This is the default, recommended flow for user-facing sign-in today.
-                        </TextBlock>
-
-                        <TextBlock Text="What happens" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <StackPanel Spacing="4">
-                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                                1. The app opens the authorization endpoint in a browser, sending a PKCE code_challenge along with the request. The identity provider renders its own real login page in response — an app that uses the system browser never sees the credentials. (This simulator uses an embedded popup, which can read them; real apps shouldn't.)
-                            </TextBlock>
-                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                                2. The user submits their credentials on that page (a normal form POST to the identity provider, not to the app).
-                            </TextBlock>
-                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                                3. If valid, the browser is redirected back to the app's redirect_uri with a short-lived, single-use authorization code.
-                            </TextBlock>
-                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                                4. The app sends that code, plus the original code_verifier, directly to the token endpoint (server-to-server, not through the browser). The server recomputes the code_challenge from the verifier and checks it matches — proving this exchange came from the same app that started the flow — then returns tokens.
-                            </TextBlock>
-                        </StackPanel>
-
-                        <TextBlock Text="Watch out for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            A desktop app should redirect to 127.0.0.1 or [::1] rather than localhost, and the provider should accept any port there (RFC 8252). Microsoft Entra ID differs: it ignores the port only for localhost, and does not accept [::1]. Everywhere else the redirect_uri must match exactly. If the redirect carries an iss parameter, check it is your provider.
-                        </TextBlock>
-
-                        <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">
-                            <StackPanel Spacing="4">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap">
-                                    GET /authorize?response_type=code&amp;client_id=...&amp;redirect_uri=...&amp;scope=...&amp;state=...&amp;code_challenge=...&amp;code_challenge_method=S256
-                                    → redirect to redirect_uri?code=...&amp;state=...
-
-                                    POST /token
-                                    grant_type=authorization_code&amp;code=...&amp;redirect_uri=...&amp;client_id=...&amp;code_verifier=...
-                                </TextBlock>
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" Text="Returns: access_token, token_type, expires_in, refresh_token (if offline_access requested; Google wants the access_type=offline parameter instead), id_token (if openid requested). The app must check the id_token's signature, iss, aud, exp and nonce before trusting it." TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Border>
+                <local:AuthCodeGuide x:Name="AuthCodeTab" Visibility="Collapsed" />
 
                 <!-- ================= Refresh Token ================= -->
-                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="Refresh Token" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap">
-                            Exchanging a long-lived refresh token for a new access token — and usually a new refresh token — without involving the user or the browser again. This is how a session outlives the access token's short expiry.
-                        </TextBlock>
-
-                        <TextBlock Text="Used for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            Keeping a user signed in for days or weeks after an Authorization Code flow, without asking them to log in again every time a short-lived access token expires.
-                        </TextBlock>
-
-                        <TextBlock Text="What happens" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            One HTTP request, same shape as Client Credentials — the app POSTs its stored refresh_token to the token endpoint (with a client_secret too, if it's a confidential client) and gets back a fresh access token, and usually a new refresh_token too. Reusing an already-rotated refresh_token is expected to fail with invalid_grant — though a server may allow a short grace period after rotation, to tolerate network retries. This test IdP allows 30 seconds.
-                        </TextBlock>
-
-                        <TextBlock Text="Watch out for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            A public client's refresh token should rotate or be bound to the client. With rotation, a provider that sees an old token again may revoke them all and sign the user out, because it can't tell a thief from you. A refresh can ask for a narrower scope, never a wider one.
-                        </TextBlock>
-
-                        <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">
-                            <StackPanel Spacing="4">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap">
-                                    POST /token
-                                    grant_type=refresh_token&amp;refresh_token=...&amp;client_id=...[&amp;client_secret=...]
-                                </TextBlock>
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" Text="Returns: access_token, token_type, expires_in, (often) a new refresh_token" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Border>
+                <local:RefreshGuide x:Name="RefreshTab" Visibility="Collapsed" />
 
                 <!-- ================= Device Code ================= -->
-                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="Device Code" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap">
-                            Signing in on a device that has no easy way to type a password — a CLI, a smart TV, a set-top box. The device asks the server for a device_code and a short user_code, shows the user_code and a URL, and polls the token endpoint in the background while the person enters that code on a <Run FontStyle="Italic">different</Run> device — their phone, a nearby computer.
-                        </TextBlock>
-
-                        <TextBlock Text="Used for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            <Run FontFamily="Cascadia Code, Consolas, Courier New">gh auth login</Run>, streaming-service TV apps, smart home device setup — any input-constrained device.
-                        </TextBlock>
-
-                        <TextBlock Text="What happens" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <StackPanel Spacing="4">
-                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                                1. The device POSTs its client_id (and scope) to a device authorization endpoint, with no user interaction yet. The server returns a device_code (used by the device to poll) and a user_code (shown to the person).
-                            </TextBlock>
-                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                                2. The person visits the verification URL on any device with a browser, signs in on a real login page, and types in the user_code themselves — the code is never pre-filled by the link, so this step still requires manually copying it over — to link their approval back to the waiting device's pending request.
-                            </TextBlock>
-                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                                3. Meanwhile, the original device (this simulator starts once you close the popup) polls the token endpoint at a fixed interval with the device_code. The server returns authorization_pending until the person approves, then a normal token response. If the server ever replies slow_down, the polling client must add at least 5 seconds to its interval for every request after that.
-                            </TextBlock>
-                        </StackPanel>
-
-                        <TextBlock Text="Watch out for" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
-                            Device code phishing: an attacker starts the flow and persuades someone else to enter the code. Tell people to enter only a code shown on their own device, and enable this flow only for clients that need it.
-                        </TextBlock>
-
-                        <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">
-                            <StackPanel Spacing="4">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap">
-                                    POST /device
-                                    client_id=...&amp;scope=...
-                                    → device_code, user_code, verification_uri, expires_in
-
-                                    (poll) POST /token
-                                    grant_type=urn:ietf:params:oauth:grant-type:device_code&amp;device_code=...&amp;client_id=...
-                                </TextBlock>
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" Text="Poll returns: authorization_pending or slow_down until approved, then access_token, token_type, expires_in" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Border>
+                <local:DeviceCodeGuide x:Name="DeviceTab" Visibility="Collapsed" />
 
                 <!-- ================= Implicit — Deprecated ================= -->
-                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource SystemFillColorCautionBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
+                <Border x:Name="ImplicitTab" Visibility="Collapsed" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource SystemFillColorCautionBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
                     <StackPanel Spacing="10">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="Implicit" Style="{StaticResource SubtitleTextBlockStyle}" />
                             <Border Background="{ThemeResource SystemFillColorCautionBackgroundBrush}" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
-                                <TextBlock Text="⚠ Deprecated" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                <TextBlock Text="⚠ Deprecated" Style="{StaticResource PageCaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                             </Border>
                         </StackPanel>
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap">
-                            The authorize redirect returns the access token directly in the URL fragment instead of a code to exchange — no code-exchange step, no client authentication at all. <Run FontWeight="SemiBold">Removed in OAuth 2.1.</Run>
+                        <Button Content="Try it in Flow Simulator" Tag="scenario-implicit-happy-path" Click="OpenSimulator_Click" />
+                        <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" TextWrapping="Wrap">
+                            The authorize redirect returns the access token directly in the URL fragment instead of a code to exchange — no code-exchange step, no client authentication at all. <Run FontWeight="SemiBold">Removed in OAuth 2.1, which is still a draft.</Run>
                         </TextBlock>
 
-                        <TextBlock Text="Why it's discouraged" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
+                        <TextBlock Text="Why it's discouraged" Style="{StaticResource PageBodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
                             The access token travels as part of the redirect URL, after the '#'. That means it can end up in browser history, can be read by any script running on the redirect page, and can end up in logging that captures full URLs. Authorization Code + PKCE keeps the token out of URLs: it comes back in the response body of a direct POST to the token endpoint. There's also no client authentication step here at all. Real IdPs now default this off; the fact that it needs deliberate opt-in per client is itself a sign of where the industry has moved. Authorization Code + PKCE replaces this without giving up anything Implicit could do.
                         </TextBlock>
 
-                        <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <TextBlock Text="How to move away" Style="{StaticResource PageBodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="1. At the provider, allow the authorization code flow with PKCE for the client, and keep implicit on until the new version is released.&#10;2. In the app, change response_type to code. Current libraries add PKCE themselves; older ones such as adal.js or implicit-only oidc setups need replacing (MSAL, oidc-client-ts).&#10;3. The code comes back in the query string, so the callback page must exchange it at the token endpoint. The provider must allow your origin (CORS).&#10;4. For long sessions, use refresh tokens instead of the hidden-iframe renewal, which browsers' cookie restrictions often break.&#10;5. Turn implicit off for the client.&#10;&#10;The Authorization Code + PKCE tab has the single-page app code to start from." />
+
+                        <TextBlock Text="Contract" Style="{StaticResource PageBodyStrongTextBlockStyle}" Margin="0,6,0,0" />
                         <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">
                             <StackPanel Spacing="4">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap">
+                                <TextBlock Style="{StaticResource PageCaptionTextBlockStyle}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap">
                                     GET /authorize?response_type=token&amp;client_id=...&amp;redirect_uri=...&amp;scope=...&amp;state=...
                                     → redirect to redirect_uri#access_token=...&amp;token_type=...&amp;state=...
                                 </TextBlock>
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" Text="No token-exchange step — the access token is already in the redirect." TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource PageCaptionTextBlockStyle}" Opacity="0.6" Text="No token-exchange step — the access token is already in the redirect." TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
                 </Border>
 
                 <!-- ================= ROPC — Deprecated ================= -->
-                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource SystemFillColorCautionBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
+                <Border x:Name="PasswordTab" Visibility="Collapsed" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource SystemFillColorCautionBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
                     <StackPanel Spacing="10">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="Resource Owner Password Credentials (ROPC)" Style="{StaticResource SubtitleTextBlockStyle}" />
                             <Border Background="{ThemeResource SystemFillColorCautionBackgroundBrush}" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
-                                <TextBlock Text="⚠ Deprecated" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                <TextBlock Text="⚠ Deprecated" Style="{StaticResource PageCaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                             </Border>
                         </StackPanel>
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap">
-                            The client app collects the user's raw username and password itself — in its own UI, not the identity provider's — and posts them directly to the token endpoint. The user never interacts with the identity provider at all. <Run FontWeight="SemiBold">Dropped in OAuth 2.1.</Run>
+                        <Button Content="Try it in Flow Simulator" Tag="scenario-ropc-happy-path" Click="OpenSimulator_Click" />
+                        <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" TextWrapping="Wrap">
+                            The client app collects the user's raw username and password itself — in its own UI, not the identity provider's — and posts them directly to the token endpoint. The user never interacts with the identity provider at all. <Run FontWeight="SemiBold">Dropped in OAuth 2.1, which is still a draft.</Run>
                         </TextBlock>
 
-                        <TextBlock Text="Why it's discouraged" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
+                        <TextBlock Text="Why it's discouraged" Style="{StaticResource PageBodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap">
                             This app — not the identity provider — is the thing that sees the user's actual password, which defeats the entire point of delegated authorization: the IdP exists so client apps never need to touch credentials. Concretely, this breaks multi-factor authentication and federated/SSO login (there's no place for a second factor or a redirect to a corporate IdP in a single password field), and it trains users to type their password into any app that asks — exactly the muscle memory phishing relies on. Authorization Code + PKCE is the replacement: the user authenticates on the identity provider's own page, which a client app using the system browser never sees.
                         </TextBlock>
 
-                        <TextBlock Text="Contract" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <TextBlock Text="How to move away" Style="{StaticResource PageBodyStrongTextBlockStyle}" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="1. Decide who is calling. If there is a person, use Authorization Code + PKCE: your app opens the provider's login page and your own password form goes away.&#10;2. If it is a script or service that used a &quot;service user&quot; and its password, use Client Credentials with its own client.&#10;3. For a tool on a machine with no browser, use Device Code.&#10;4. Existing sessions: let current tokens expire, or ask users to sign in once more.&#10;5. Turn the password grant off for the client, and change the passwords your app has been handling if they may have been logged or stored." />
+
+                        <TextBlock Text="Contract" Style="{StaticResource PageBodyStrongTextBlockStyle}" Margin="0,6,0,0" />
                         <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="12">
                             <StackPanel Spacing="4">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap">
+                                <TextBlock Style="{StaticResource PageCaptionTextBlockStyle}" FontFamily="Cascadia Code, Consolas, Courier New" TextWrapping="Wrap">
                                     POST /token
                                     grant_type=password&amp;username=...&amp;password=...&amp;client_id=...[&amp;client_secret=...]&amp;scope=...
                                 </TextBlock>
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" Text="Returns: access_token, token_type, expires_in — the request body contains the raw password." TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource PageCaptionTextBlockStyle}" Opacity="0.6" Text="Returns: access_token, token_type, expires_in — the request body contains the raw password." TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

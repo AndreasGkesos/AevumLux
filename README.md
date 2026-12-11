@@ -20,7 +20,7 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 | Flow Simulator | Authorization Code + PKCE (public or confidential), Client Credentials, Device Code, Refresh Token, and the deprecated Implicit and Password flows, shown request by request with an "In your app" note for each step and a copyable `curl.exe` command. ID tokens are validated, a provider's refusal is shown in its own words, and steps that couldn't be observed in the sign-in window say so |
 | Providers | Save a provider's issuer, JWKS URI, client ID, redirect URI, scope and extra parameters. Client secrets are never saved |
 | Session History | What you typed and what you got back; cleared on close |
-| Flow Explanations | Reference page per flow: when to use it, what goes in and out, what to watch out for |
+| Flow Explanations | Which flow to use, then a guide per flow for building it yourself: identity server, API and client in C# or TypeScript, with what you should see at each step and what to check when it fails. Implicit and Password explain how to move away |
 | Settings | Show or hide the explanations (on by default), run the bundled test identity server, open the log folder, set the log level and delete your data |
 
 ### Provider-specific parameters
@@ -43,11 +43,15 @@ Session History is a debugging scratchpad: for each action it keeps **what you t
 
 **Nothing is masked.** Entries contain real secrets and tokens, so check before you copy one into a ticket or share your screen. History lives in memory only (up to 200 entries), is never written to disk or to the log files, and is gone when you close the app. Token Diff and the signing keys tab don't record entries.
 
+## Build it yourself
+
+The code the guides show is in [`samples/`](samples), as projects that run: an OpenIddict identity server, an API and clients. They need the **.NET 10 SDK**, and Node.js 20 or later for the TypeScript versions. They are outside `AevumLux.sln`, and use ports 5200 (server), 5100 (API) and 7890 (app).
+
 ## Work in progress
 
 Known issues, most important first:
 
-- **No guidance for your API.** The steps cover getting a token, not what your API must check before trusting it: signature, issuer, audience and scopes, and never accepting an ID token.
+- **The app and bundled test server are on .NET 8**, which is no longer supported. The guide samples are on .NET 10.
 - **The test server returns `name` and `email` without the `profile` or `email` scopes.** A real provider wouldn't, so don't rely on it there.
 - **Introspection guidance is incomplete.** An `active` token still needs its audience and scope checked.
 - **No summary of the steps.** The "In your app" notes are spread over the step cards, with no single copy that uses your values.

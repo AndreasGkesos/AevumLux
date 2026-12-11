@@ -161,7 +161,38 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         _showExplanations = appSettings.ShowFlowExplanations;
         _appSettings.ShowFlowExplanationsChanged += (_, show) => ShowExplanations = show;
         _testIdp.StatusChanged += (_, _) => _dispatcherQueue.TryEnqueue(RefreshTestIdpNeedsStart);
-        _ = LoadProvidersAsync();
+        _providersLoaded = LoadProvidersAsync();
+    }
+
+    private readonly Task _providersLoaded;
+
+    /// <summary>Selects a test scenario, once the list of providers is there.</summary>
+    public async Task SelectScenarioAsync(string scenarioId)
+    {
+        await _providersLoaded;
+        // The page is kept between visits: clear first, so the fields are filled again.
+        SelectedProvider = null;
+        SelectedProvider = Providers.FirstOrDefault(p => p?.Id == scenarioId);
+    }
+
+    private bool _keepFields;
+
+    /// <summary>
+    /// Picks up providers added or edited since the page was last shown. What is typed in the fields
+    /// stays, unless the selected provider itself was changed.
+    /// </summary>
+    public async Task ReloadProvidersAsync()
+    {
+        await _providersLoaded;
+        var before = SelectedProvider;
+        await LoadProvidersAsync();
+        if (before is null)
+            return;
+
+        var after = Providers.FirstOrDefault(p => p?.Id == before.Id);
+        _keepFields = after is not null && JsonSerializer.Serialize(after) == JsonSerializer.Serialize(before);
+        SelectedProvider = after;
+        _keepFields = false;
     }
 
     private bool TargetsLocalTestIdp() =>
@@ -199,7 +230,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
 
     partial void OnSelectedProviderChanged(OidcProvider? value)
     {
-        if (value is not null)
+        if (value is not null && !_keepFields)
         {
             // A saved provider may leave the optional fields empty; keep what is typed then.
             IssuerUrl = value.IssuerUrl;

@@ -1,0 +1,120 @@
+<UserControl
+    x:Class="AevumLux.Views.FlowExplanations.AuthCodeGuide"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:AevumLux.Controls">
+
+    <!-- The code shown comes from the projects under samples/auth-code-pkce. -->
+    <UserControl.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+            <Setter Property="FontSize" Value="21" />
+            <Setter Property="Margin" Value="0,16,0,0" />
+        </Style>
+        <Style x:Key="Sub" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+        </Style>
+        <Style x:Key="Check" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="10">
+        <TextBlock Style="{StaticResource Body}" Text="A person signs in at an identity server, and your app receives a short-lived code that it exchanges for tokens. PKCE ties the code to the app that started the sign-in, so a stolen code is useless. Use it for any app with a user.&#10;This guide takes you from an empty folder to a working sign-in: your own identity server, an API and a client." />
+        <Button Content="First see it work: open in Flow Simulator" Click="OpenSimulator_Click" />
+        <TextBlock Style="{StaticResource Body}" Text="That runs the flow against the bundled test server (user test-user, password test-password). If it says the test server isn't running, press Start there. Read each step there, then come back and build it." />
+        <TextBlock Style="{StaticResource Heading}" Text="Before you start" />
+        <TextBlock Style="{StaticResource Body}" Text="• The .NET 10 SDK&#10;• In the commands, Microsoft.Bcl.Cryptography is added only to replace an older copy that has a known security flaw. Check with: dotnet --list-sdks&#10;• Node.js 20 or later, only for a single-page app&#10;• A text editor, such as Visual Studio Code&#10;• An internet connection, to download packages&#10;• If PowerShell refuses to run npm or npx, run once: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned" />
+        <TextBlock Style="{StaticResource Body}" Text="You'll run up to three programs at once, so use a separate terminal window for each:&#10;identity server http://localhost:5200 · API http://localhost:5100 · your app http://localhost:7890" />
+        <TextBlock Style="{StaticResource Heading}" Text="1. Build the identity server" />
+        <TextBlock Style="{StaticResource Body}" Text="It is built on OpenIddict, a free open-source library. If you know Duende IdentityServer, the ideas are the same: clients, scopes, API resources and users. The main difference is that here you write the /authorize and /token endpoints yourself." />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="mkdir MyAuth&#10;cd MyAuth&#10;dotnet new web -n IdentityServer -f net10.0&#10;cd IdentityServer&#10;dotnet add package OpenIddict.AspNetCore --version 7.10.1&#10;dotnet add package OpenIddict.EntityFrameworkCore --version 7.10.1&#10;dotnet add package Microsoft.EntityFrameworkCore.InMemory --version 10.0.16&#10;dotnet add package Microsoft.Bcl.Cryptography --version 10.0.16" />
+        <TextBlock Style="{StaticResource Sub}" Text="Add the users and the login page" />
+        <TextBlock Style="{StaticResource Body}" Text="Create these two files in the IdentityServer folder." />
+        <controls:CodeSample Caption="New file: IdentityServer/Users.cs" File="auth-code-pkce\IdentityServer\Users.cs" />
+        <controls:CodeSample Caption="New file: IdentityServer/LoginPage.cs" File="auth-code-pkce\IdentityServer\LoginPage.cs" />
+        <TextBlock Style="{StaticResource Sub}" Text="Replace Program.cs" />
+        <TextBlock Style="{StaticResource Body}" Text="Open Program.cs, delete everything and paste this. The comments explain each part." />
+        <controls:CodeSample Caption="Replace: IdentityServer/Program.cs" File="auth-code-pkce\IdentityServer\Program.cs" />
+        <TextBlock Style="{StaticResource Sub}" Text="What you just set up" />
+        <TextBlock Style="{StaticResource Body}" Text="• Scope &quot;api&quot; with resource &quot;api&quot;: what an app may ask for, and the name that ends up in the token's aud.&#10;• Two clients, each with its redirect URI and what it may use: &quot;my-app&quot; for a single-page app, with no secret, and &quot;my-web&quot; for a server web app, with a secret. Nothing else is accepted.&#10;• Users: alice and bob. The login page is the only place a password is typed.&#10;• /connect/authorize: makes sure someone is signed in, then decides what the tokens say.&#10;• /connect/token: hands out tokens for a code or a refresh token.&#10;• OpenIddict itself checks client_id, redirect_uri, scopes, PKCE, codes and signatures." />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="Open http://localhost:5200/.well-known/openid-configuration in a browser. It returns JSON that lists your endpoints. Leave the server running." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Heading}" Text="2. Test your server with Flow Simulator" />
+        <TextBlock Style="{StaticResource Body}" Text="Do this before writing a client. If sign-in works here, any later problem is in your code, not in the server.&#10;Open Flow Simulator, choose the flow Authorization Code + PKCE and don't pick a saved provider. Type:" />
+        <TextBlock Style="{StaticResource Body}" Text="The Redirect URI is your app's address (port 7890), not the server's (5200): it is where the server sends the browser back after sign-in, and it only returns to addresses registered for the client. Nothing needs to be running on 7890 for this test, because Flow Simulator takes the code from its own window." />
+        <controls:CodeSample Caption="Values for Flow Simulator" Text="Issuer URL:    http://localhost:5200&#10;Client ID:     my-app&#10;Redirect URI:  http://localhost:7890/callback&#10;Scope:         openid profile offline_access api&#10;Client secret: (leave empty)" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="Press Run and sign in as alice with password alice-password. The steps succeed and an access token appears at the bottom.&#10;Step 3 says &quot;Not seen&quot;. That's expected: your login form posts to /login, which the simulator doesn't watch.&#10;If you run it again, the login page may not appear, because the server remembers you." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Heading}" Text="3. Build the API" />
+        <TextBlock Style="{StaticResource Body}" Text="The API trusts nothing until the token passes these checks:&#10;1. The signature matches your identity server's public keys.&#10;2. iss is your identity server.&#10;3. aud is this API, so tokens meant for something else are refused.&#10;4. It hasn't expired.&#10;5. The scope allows this operation.&#10;6. It is an access token. An ID token tells your app who signed in; it isn't permission to call anything." />
+        <TextBlock Style="{StaticResource Body}" Text="In a second terminal, inside MyAuth:" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet new web -n Api -f net10.0&#10;cd Api&#10;dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer --version 10.0.16&#10;dotnet add package Microsoft.Bcl.Cryptography --version 10.0.16" />
+        <controls:CodeSample Caption="Replace: Api/Program.cs" File="auth-code-pkce\Api\Program.cs" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
+        <TextBlock Style="{StaticResource Body}" Text="Try it from another terminal. First without a token, then with the access token copied from Flow Simulator in place of PASTE-IT-HERE:" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="curl.exe -i http://localhost:5100/orders&#13;&#10;curl.exe -i http://localhost:5100/orders -H &quot;Authorization: Bearer PASTE-IT-HERE&quot;" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="The first answers 401, the second 200." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Heading}" Text="4. Build your app" />
+        <TextBlock Style="{StaticResource Body}" Text="Pick one. A server web app keeps tokens on the server, which is safer. A single-page app has no server of its own, so the browser holds them; for sensitive data, current guidance prefers putting a small backend in front instead." />
+        <SelectorBar x:Name="AppType" SelectionChanged="AppType_SelectionChanged">
+            <SelectorBarItem Text="Server web app (C#, ASP.NET Core)" IsSelected="True" />
+            <SelectorBarItem Text="Single-page app (TypeScript)" />
+        </SelectorBar>
+        <StackPanel x:Name="Web" Spacing="10">
+        <TextBlock Style="{StaticResource Body}" Text="In a third terminal, inside MyAuth:" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet new web -n WebApp -f net10.0&#10;cd WebApp&#10;dotnet add package Microsoft.AspNetCore.Authentication.OpenIdConnect --version 10.0.16&#10;dotnet add package Microsoft.Bcl.Cryptography --version 10.0.16" />
+        <controls:CodeSample Caption="Replace: WebApp/Program.cs" File="auth-code-pkce\WebApp\Program.cs" />
+        <TextBlock Style="{StaticResource Body}" Text="The library does the protocol work. AddCookie is your app's own session, and AddOpenIdConnect signs the user in when there is none. This app has a server, so it uses the client &quot;my-web&quot; with its secret, as well as PKCE. To debug it in Flow Simulator, use Client ID my-web and Client secret my-web-secret." />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="Open http://localhost:7890. You are sent to your server's login page. Sign in as alice and you come back to &quot;Signed in as Alice Example (1)&quot;.&#10;Then open http://localhost:7890/call-api. It says the API answered 200." /></StackPanel></Border>
+        </StackPanel>
+        <StackPanel x:Name="Spa" Spacing="10" Visibility="Collapsed">
+        <TextBlock Style="{StaticResource Body}" Text="In a third terminal, inside MyAuth. A browser app has no client secret: anyone can read its code." />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text='mkdir Spa\src&#10;cd Spa&#10;npm init -y&#10;npm pkg set type=module scripts.dev="vite --port 7890 --strictPort"&#10;npm install oidc-client-ts&#10;npm install -D vite@6 typescript@5' />
+        <TextBlock Style="{StaticResource Body}" Text="index.html goes in the Spa folder itself, not in src. The three .ts files go in src:&#10;Spa/index.html&#10;Spa/src/auth.ts&#10;Spa/src/api.ts&#10;Spa/src/main.ts&#10;If the browser shows 404, index.html is in the wrong place or was saved as index.html.txt." />
+        <controls:CodeSample Caption="New file: Spa/index.html" File="auth-code-pkce\Spa\index.html" />
+        <controls:CodeSample Caption="New file: Spa/src/auth.ts" File="auth-code-pkce\Spa\src\auth.ts" />
+        <controls:CodeSample Caption="New file: Spa/src/api.ts" File="auth-code-pkce\Spa\src\api.ts" />
+        <controls:CodeSample Caption="New file: Spa/src/main.ts" File="auth-code-pkce\Spa\src\main.ts" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="npm run dev" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text='Open http://localhost:7890 and press Sign in. Sign in as alice and you come back to "Signed in as Alice Example (1)".&#10;Press Call the API: it shows the owner and an empty list of orders.' /></StackPanel></Border>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Heading}" Text="5. What happens at each step" />
+        <TextBlock Style="{StaticResource Sub}" Text="The app sends the browser to the server" />
+        <controls:CodeSample Caption="On the wire" Text="GET /connect/authorize?response_type=code&amp;client_id=my-app&#10;  &amp;redirect_uri=http://localhost:7890/callback&amp;scope=openid profile offline_access api&#10;  &amp;state=...&amp;code_challenge=...&amp;code_challenge_method=S256" />
+        <TextBlock Style="{StaticResource Body}" Text="state lets the app recognise its own redirect. The app keeps a random code_verifier and sends only its hash. The ASP.NET handler also sends a nonce; oidc-client-ts doesn't." />
+        <TextBlock Style="{StaticResource Sub}" Text="The user signs in and is sent back" />
+        <controls:CodeSample Caption="On the wire" Text="GET http://localhost:7890/callback?code=...&amp;state=..." />
+        <TextBlock Style="{StaticResource Sub}" Text="The app exchanges the code" />
+        <controls:CodeSample Caption="On the wire" Text="POST /connect/token&#10;  grant_type=authorization_code&amp;code=...&amp;code_verifier=...&amp;client_id=my-app&amp;redirect_uri=...&#10;&#10;200 { access_token, id_token, refresh_token, expires_in }" />
+        <TextBlock Style="{StaticResource Body}" Text="Only the app that has the code_verifier can use the code, once." />
+        <TextBlock Style="{StaticResource Sub}" Text="The app finds out who signed in" />
+        <TextBlock Style="{StaticResource Body}" Text="The ID token says. Recognise a user by iss and sub together, not by name. ASP.NET checks the ID token and fills HttpContext.User. oidc-client-ts doesn't check its signature, which the specification allows for a token received directly over HTTPS; so in a browser app, never protect anything based on it." />
+        <TextBlock Style="{StaticResource Sub}" Text="The app calls the API" />
+        <controls:CodeSample Caption="On the wire" Text="GET /orders&#10;Authorization: Bearer &lt;access_token&gt;" />
+        <TextBlock Style="{StaticResource Body}" Text="Send the access token, not the ID token. Your app shouldn't read it: it is for the API. oidc-client-ts renews it with the refresh token; ASP.NET doesn't do that by itself." />
+        <TextBlock Style="{StaticResource Heading}" Text="6. When it fails" />
+        <TextBlock Style="{StaticResource Body}" Text="Run the same values in Flow Simulator. If it fails there too, fix the server's setup. If it works there, compare its request with yours." />
+        <TextBlock Style="{StaticResource Sub}" Text="The server shows an error page and doesn't redirect back" />
+        <TextBlock Style="{StaticResource Body}" Text="client_id or redirect_uri doesn't match the client in Program.cs, down to the port and trailing slash." />
+        <TextBlock Style="{StaticResource Sub}" Text="The error page says invalid_scope or invalid_request" />
+        <TextBlock Style="{StaticResource Body}" Text="A scope isn't registered or allowed for the client, or PKCE is missing. The server doesn't redirect back for these either: read error_description on its page." />
+        <TextBlock Style="{StaticResource Sub}" Text="invalid_grant at the token endpoint" />
+        <TextBlock Style="{StaticResource Body}" Text="The code was used or expired, the server restarted, or code_verifier or redirect_uri differ from the first request. Sign in again." />
+        <TextBlock Style="{StaticResource Sub}" Text="A CORS error in the browser console" />
+        <TextBlock Style="{StaticResource Body}" Text="The server or the API doesn't allow your app's origin." />
+        <TextBlock Style="{StaticResource Sub}" Text="The API answers 401" />
+        <TextBlock Style="{StaticResource Body}" Text="To see why, press F12 in the browser, open Network, select the request and read the www-authenticate response header; curl.exe -i shows it too.&#10;Causes: no token, an expired one, the wrong aud or issuer, an ID token, or no scope &quot;api&quot; (then the token has no aud). After restarting the identity server, restart the API and your app too: they can keep using the old keys, which shows up as a 401 or &quot;Sign-in failed&quot;." />
+        <TextBlock Style="{StaticResource Heading}" Text="7. Before using this for real" />
+        <TextBlock Style="{StaticResource Body}" Text="• HTTPS everywhere, and remove DisableTransportSecurityRequirement and the settings marked as local only.&#10;• Signing and encryption certificates that survive a restart.&#10;• A real database, and users with hashed passwords (ASP.NET Core Identity), with lockout and multi-factor sign-in.&#10;• A consent screen if apps you don't control can register, and a sign-out flow.&#10;Providers you don't build yourself differ in details: Microsoft Entra access tokens are typed JWT, so remove ValidTypes there; user tokens name their scopes in scp and app tokens carry roles." />
+    </StackPanel>
+</UserControl>

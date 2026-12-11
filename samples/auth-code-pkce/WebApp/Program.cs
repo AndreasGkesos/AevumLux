@@ -23,7 +23,7 @@ builder.Services
     {
         options.Authority = "http://localhost:5200";   // your provider's issuer URL
         options.ClientId = "my-web";
-        // Keep a real secret out of source control: dotnet user-secrets set Oidc:ClientSecret <value>
+        // Keep a real secret out of source control: dotnet user-secrets init, then dotnet user-secrets set Oidc:ClientSecret <value>
         options.ClientSecret = builder.Configuration["Oidc:ClientSecret"] ?? "my-web-secret";
         options.CallbackPath = "/callback";            // must match the registered redirect URI
 

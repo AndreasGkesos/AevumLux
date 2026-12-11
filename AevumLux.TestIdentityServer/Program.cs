@@ -408,7 +408,8 @@ static async Task SeedAllScenariosAsync(WebApplication app, IReadOnlyList<Scenar
     var applicationManager = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
     var scopeManager = scope.ServiceProvider.GetRequiredService<IOpenIddictScopeManager>();
 
-    var allScopes = clients.SelectMany(c => c.AllowedScopes).Distinct();
+    // profile and email are standard OIDC scopes; clients that may ask for openid may ask for them too.
+    var allScopes = clients.SelectMany(c => c.AllowedScopes).Concat(["profile", "email"]).Distinct();
     foreach (var scopeName in allScopes)
     {
         if (await scopeManager.FindByNameAsync(scopeName) is null)
@@ -469,7 +470,10 @@ static async Task SeedAllScenariosAsync(WebApplication app, IReadOnlyList<Scenar
         foreach (var redirectUri in client.RedirectUris)
             descriptor.RedirectUris.Add(new Uri(redirectUri));
 
-        foreach (var scopeName in client.AllowedScopes)
+        var clientScopes = client.AllowedScopes.Contains("openid")
+            ? client.AllowedScopes.Concat(["profile", "email"]).Distinct()
+            : client.AllowedScopes;
+        foreach (var scopeName in clientScopes)
             descriptor.Permissions.Add(OpenIddictConstants.Permissions.Prefixes.Scope + scopeName);
 
         await applicationManager.CreateAsync(descriptor);

@@ -31,7 +31,7 @@ builder.Services
     {
         options.Authority = "http://localhost:5200";   // your provider's issuer URL
         options.ClientId = "my-web";
-        // Keep a real secret out of source control: dotnet user-secrets set Oidc:ClientSecret <value>
+        // Keep a real secret out of source control: dotnet user-secrets init, then dotnet user-secrets set Oidc:ClientSecret <value>
         options.ClientSecret = builder.Configuration["Oidc:ClientSecret"] ?? "my-web-secret";
         options.CallbackPath = "/callback";            // must match the registered redirect URI
 
@@ -108,7 +108,17 @@ static async Task RefreshIfNeededAsync(CookieValidatePrincipalContext context)
     var oidc = context.HttpContext.RequestServices
         .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
         .Get(OpenIdConnectDefaults.AuthenticationScheme);
-    var configuration = await oidc.ConfigurationManager!.GetConfigurationAsync(context.HttpContext.RequestAborted);
+    var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
+    OpenIdConnectConfiguration configuration;
+    try
+    {
+        configuration = await oidc.ConfigurationManager!.GetConfigurationAsync(context.HttpContext.RequestAborted);
+    }
+    catch (InvalidOperationException ex)
+    {
+        logger.LogWarning("Refresh could not read the identity server's settings: {Message}", ex.Message);
+        return;
+    }
 
     var form = new Dictionary<string, string>
     {
@@ -118,8 +128,25 @@ static async Task RefreshIfNeededAsync(CookieValidatePrincipalContext context)
     };
     if (oidc.ClientSecret is not null) form["client_secret"] = oidc.ClientSecret;
 
-    var response = await oidc.Backchannel.PostAsync(configuration.TokenEndpoint, new FormUrlEncodedContent(form));
-    var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
+    HttpResponseMessage response;
+    try
+    {
+        response = await oidc.Backchannel.PostAsync(configuration.TokenEndpoint, new FormUrlEncodedContent(form));
+    }
+    catch (HttpRequestException ex)
+    {
+        // The identity server is unreachable. That says nothing about the refresh token, so keep
+        // the session and try again on the next request instead of failing every page.
+        logger.LogWarning("Refresh could not reach the identity server: {Message}", ex.Message);
+        return;
+    }
+
+    // 5xx: the server is having trouble. Same as unreachable: keep the session.
+    if ((int)response.StatusCode >= 500)
+    {
+        logger.LogWarning("Refresh got {Status} from the identity server", (int)response.StatusCode);
+        return;
+    }
 
     if (!response.IsSuccessStatusCode)
     {

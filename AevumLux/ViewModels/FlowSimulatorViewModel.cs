@@ -337,6 +337,15 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         var issuer = IssuerUrl.Trim();
         var clientId = ClientId.Trim();
         var input = CaptureInput();
+        var secret = ClientSecret.Trim();
+        var username = Username.Trim();
+        var password = Password;
+        var refreshToken = RefreshTokenInput.Trim();
+        var redirectUri = RedirectUri.Trim();
+        var scopes = flow == SimulatedFlowType.RefreshToken && !SendScopeOnRefresh ? string.Empty : Scope.Trim();
+        var secretInHeader = SecretInHeader;
+        var signInParameters = ShowSignInParameters ? SignInParameters : null;
+        var tokenParameters = ShowTokenParameters ? TokenParameters : null;
 
         try
         {
@@ -348,13 +357,13 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
             // local. Flow Simulator never depends on a saved OidcProvider to function.
             var runProvider = new OidcProvider
             {
-                IssuerUrl = IssuerUrl.Trim(),
-                ClientId = ClientId.Trim(),
-                RedirectUri = RedirectUri.Trim(),
-                Scopes = flow == SimulatedFlowType.RefreshToken && !SendScopeOnRefresh ? string.Empty : Scope.Trim(),
-                SecretInHeader = SecretInHeader,
-                SignInParameters = ShowSignInParameters ? SignInParameters : null,
-                TokenParameters = ShowTokenParameters ? TokenParameters : null,
+                IssuerUrl = issuer,
+                ClientId = clientId,
+                RedirectUri = redirectUri,
+                Scopes = scopes,
+                SecretInHeader = secretInHeader,
+                SignInParameters = signInParameters,
+                TokenParameters = tokenParameters,
             };
 
             // Checked before anything is sent, so a typing mistake never reaches the provider.
@@ -363,27 +372,27 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
 
             _logger.LogInformation(
                 "Flow started. FlowType={FlowType} Provider={IssuerUrl}",
-                SelectedFlow,
+                flow,
                 runProvider.IssuerUrl);
 
             var discovery = await _discoveryService.FetchDiscoveryDocumentAsync(runProvider.IssuerUrl, cancellationToken);
             WarningMessage = discovery.IssuerMismatch(runProvider.IssuerUrl);
 
-            IAsyncEnumerable<FlowStep> stepStream = SelectedFlow switch
+            IAsyncEnumerable<FlowStep> stepStream = flow switch
             {
                 SimulatedFlowType.ClientCredentials =>
-                    _flowSimulatorService.SimulateClientCredentialsAsync(runProvider, discovery, ClientSecret.Trim(), cancellationToken),
+                    _flowSimulatorService.SimulateClientCredentialsAsync(runProvider, discovery, secret, cancellationToken),
                 SimulatedFlowType.AuthorizationCodePkce =>
-                    _flowSimulatorService.SimulateAuthorizationCodePkceAsync(runProvider, discovery, ClientSecret.Trim(), cancellationToken),
+                    _flowSimulatorService.SimulateAuthorizationCodePkceAsync(runProvider, discovery, secret, cancellationToken),
                 SimulatedFlowType.RefreshToken =>
-                    _flowSimulatorService.SimulateRefreshTokenAsync(runProvider, discovery, RefreshTokenInput.Trim(), ClientSecret.Trim(), cancellationToken),
+                    _flowSimulatorService.SimulateRefreshTokenAsync(runProvider, discovery, refreshToken, secret, cancellationToken),
                 SimulatedFlowType.DeviceCode =>
-                    _flowSimulatorService.SimulateDeviceCodeAsync(runProvider, discovery, ClientSecret.Trim(), cancellationToken),
+                    _flowSimulatorService.SimulateDeviceCodeAsync(runProvider, discovery, secret, cancellationToken),
                 SimulatedFlowType.Implicit =>
                     _flowSimulatorService.SimulateImplicitAsync(runProvider, discovery, cancellationToken),
                 SimulatedFlowType.ResourceOwnerPassword =>
-                    _flowSimulatorService.SimulateResourceOwnerPasswordAsync(runProvider, discovery, Username.Trim(), Password, ClientSecret.Trim(), cancellationToken),
-                _ => throw new InvalidOperationException($"Unhandled flow type: {SelectedFlow}"),
+                    _flowSimulatorService.SimulateResourceOwnerPasswordAsync(runProvider, discovery, username, password, secret, cancellationToken),
+                _ => throw new InvalidOperationException($"Unhandled flow type: {flow}"),
             };
 
             await foreach (var step in stepStream)
@@ -400,13 +409,13 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
                 // the request completes) — only log terminal states to avoid double-logging.
                 if (step.Status == FlowStepStatus.Success)
                 {
-                    _logger.LogInformation("Flow step succeeded. FlowType={FlowType} Step={StepTitle}", SelectedFlow, step.Title);
+                    _logger.LogInformation("Flow step succeeded. FlowType={FlowType} Step={StepTitle}", flow, step.Title);
                 }
                 else if (step.Status == FlowStepStatus.Failed)
                 {
                     _logger.LogWarning(
                         "Flow step failed. FlowType={FlowType} Step={StepTitle} ErrorCode={ErrorCode} Reason={Reason}",
-                        SelectedFlow,
+                        flow,
                         step.Title,
                         step.Error?.ErrorCode,
                         step.Error?.PlainEnglishExplanation);
@@ -432,7 +441,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         catch (Exception ex)
         {
             ErrorMessage = $"Unexpected error: {ex.Message}";
-            _logger.LogError(ex, "Flow run failed unexpectedly. FlowType={FlowType}", SelectedFlow);
+            _logger.LogError(ex, "Flow run failed unexpectedly. FlowType={FlowType}", flow);
         }
         finally
         {

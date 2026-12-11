@@ -1021,9 +1021,38 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             using var message = new HttpRequestMessage(HttpMethod.Post, discovery.TokenEndpoint) { Content = content };
             if (pollAuthorizationHeader is not null)
                 message.Headers.TryAddWithoutValidation("Authorization", pollAuthorizationHeader);
-            using var response = await _httpClient.SendAsync(message, cancellationToken);
-            var rawBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            HttpResponseMessage? response = null;
+            var rawBody = string.Empty;
+            string? networkError = null;
+            try
+            {
+                response = await _httpClient.SendAsync(message, cancellationToken);
+                rawBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            }
+            catch (HttpRequestException ex)
+            {
+                networkError = ex.Message;
+            }
 
+            if (response is null)
+            {
+                pollRequestStep.Status = FlowStepStatus.Failed;
+                pollRequestStep.CompletedAt = DateTime.UtcNow;
+                yield return pollRequestStep;
+                yield return new FlowStep
+                {
+                    StepNumber = ++step,
+                    Title = "The poll could not reach the identity provider",
+                    InYourApp = "A network error is not an answer from the server. Your app may retry a few times, then stop and tell the person.",
+                    Explanation = $"The request to the token endpoint failed: {networkError}",
+                    Status = FlowStepStatus.Failed,
+                    StartedAt = DateTime.UtcNow,
+                    CompletedAt = DateTime.UtcNow,
+                };
+                yield break;
+            }
+
+            using var _ = response;
             pollRequestStep.Status = FlowStepStatus.Success;
             pollRequestStep.CompletedAt = DateTime.UtcNow;
             if (isFirst)

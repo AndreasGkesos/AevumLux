@@ -43,7 +43,9 @@ builder.Services.AddAuthentication(CookieScheme)
 builder.Services.AddOpenIddict()
     .AddCore(options =>
     {
-        options.UseEntityFrameworkCore().UseDbContext<IdentityServerDbContext>();
+        // The in-memory database can't run bulk updates, so without this the tokens of a reused
+        // code or refresh token are never revoked.
+        options.UseEntityFrameworkCore().UseDbContext<IdentityServerDbContext>().DisableBulkOperations();
     })
     .AddServer(options =>
     {
@@ -258,7 +260,8 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
 
     identity.SetClaim(Claims.Subject, "test-user-001");
     identity.SetClaim(Claims.Name, "Test User");
-    identity.SetScopes(request.GetScopes());
+    // The verification request carries only the user code; the scopes are those the device asked for.
+    identity.SetScopes(deviceAuthentication.Principal!.GetScopes());
     identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
     ApplyAccessTokenLifetimeOverride(identity, request.ClientId);
 

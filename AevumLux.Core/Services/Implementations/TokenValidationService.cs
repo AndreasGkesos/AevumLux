@@ -126,6 +126,19 @@ public sealed class TokenValidationService : ITokenValidationService
             });
         }
 
+        // An ID token and an access token give azp different meanings, and a token doesn't reliably
+        // say which it is, so a mismatch is pointed out instead of failed.
+        var authorizedParty = jwt.Claims.FirstOrDefault(c => c.Type == "azp")?.Value;
+        if (expectedAudience is not null && authorizedParty is not null && authorizedParty != expectedAudience)
+        {
+            result.Checks.Add(new ValidationCheck
+            {
+                Name = "Authorized party",
+                NotChecked = true,
+                Description = $"This token's azp is '{authorizedParty}', not '{expectedAudience}'. In an ID token azp must be your client ID, so reject it. In an access token azp names the client that asked for it, which is normal.",
+            });
+        }
+
         result.IsValid = !result.Checks.Any(c => c.Failed);
 
         return result;

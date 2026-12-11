@@ -205,6 +205,10 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
             IssuerUrl = value.IssuerUrl;
             // A secret belongs to one client, and sending it for a public client is an error.
             ClientSecret = string.Empty;
+            // A password or refresh token must never reach another provider.
+            Password = string.Empty;
+            RefreshTokenInput = string.Empty;
+            SecretInHeader = value.SecretInHeader;
             // So are extra parameters: another provider's would be wrong here.
             SignInParameters = value.SignInParameters ?? string.Empty;
             TokenParameters = value.TokenParameters ?? string.Empty;

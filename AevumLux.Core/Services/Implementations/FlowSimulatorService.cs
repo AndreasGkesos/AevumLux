@@ -466,18 +466,34 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
         // Step 8: with openid, the client must check the ID token before trusting who signed in.
         if (nonce is not null && tokenStatus == FlowStepStatus.Success)
-            yield return await ValidateIdTokenAsync(++step, tokenResponse?.Body, discovery, provider.ClientId, nonce, cancellationToken);
+            yield return await ValidateIdTokenAsync(++step, "Your step 4.", tokenResponse?.Body, discovery, provider.ClientId, nonce, cancellationToken);
     }
 
-    private async Task<FlowStep> ValidateIdTokenAsync(
-        int stepNumber, string? tokenResponseBody, DiscoveryDocument discovery, string clientId, string nonce, CancellationToken cancellationToken)
+    /// <summary>Only the sign-in itself must return an ID token; in other token responses it is optional.</summary>
+    private static bool HasIdToken(string? tokenResponseBody)
     {
+        try
+        {
+            using var doc = JsonDocument.Parse(tokenResponseBody ?? "{}");
+            return doc.RootElement.ValueKind == JsonValueKind.Object && !string.IsNullOrEmpty(ReadString(doc.RootElement, "id_token"));
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>A null <paramref name="nonce"/> means the flow sent none, so there is none to compare.</summary>
+    private async Task<FlowStep> ValidateIdTokenAsync(
+        int stepNumber, string yourStep, string? tokenResponseBody, DiscoveryDocument discovery, string clientId, string? nonce, CancellationToken cancellationToken)
+    {
+        var checks = nonce is null ? "signature, issuer, audience and expiry" : "signature, issuer, audience, expiry and nonce";
         var step = new FlowStep
         {
             StepNumber = stepNumber,
             Title = "Client validates the ID token",
-            InYourApp = "Your step 4. Find out who signed in.\nYou need: id_token, jwks_uri, your issuer, your client_id and the saved nonce.\nDo: check the signature with the provider's keys, that iss, aud and nonce match, and that exp is in the future. If the token has azp, it must be your client_id (or another client of yours that you trust, as with Google mobile apps); if aud names other applications too, azp must be there. Let a library do it. Then recognise the user by iss + sub and start your own session.",
-            Explanation = "The ID token says who signed in. Before believing it, AevumLux fetches the provider's public keys and checks the signature, issuer, audience, expiry and nonce (OpenID Connect Core 3.1.3.7).",
+            InYourApp = $"{yourStep} Find out who signed in.\nYou need: id_token, jwks_uri, your issuer and your client_id{(nonce is null ? "" : ", and the saved nonce")}.\nDo: check the signature with the provider's keys, that {(nonce is null ? "iss and aud" : "iss, aud and nonce")} match, and that exp is in the future. If the token has azp, it must be your client_id (or another client of yours that you trust, as with Google mobile apps); if aud names other applications too, azp must be there. Let a library do it. Then recognise the user by iss + sub and start your own session.",
+            Explanation = $"The ID token says who signed in. Before believing it, AevumLux fetches the provider's public keys and checks the {checks} (OpenID Connect Core 3.1.3.7).",
             Status = FlowStepStatus.Failed,
             StartedAt = DateTime.UtcNow,
             Request = new HttpRequestDetail { Method = "GET", Url = discovery.JwksUri ?? string.Empty },
@@ -508,7 +524,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                     jwt.Payload.ToDictionary(c => c.Key, c => c.Value), new JsonSerializerOptions { WriteIndented = true });
                 foreach (var name in new[] { "iss", "aud", "azp", "sub", "exp", "nonce", "at_hash" })
                 {
-                    if (jwt.Payload.TryGetValue(name, out var value))
+                    // The nonce row says it was compared, which only a flow that sent one can do.
+                    if ((name != "nonce" || nonce is not null) && jwt.Payload.TryGetValue(name, out var value))
                         response.Parameters.Add(Explain("claim_" + name, name == "aud" ? string.Join(", ", jwt.Audiences) : value?.ToString() ?? string.Empty, name));
                 }
 
@@ -519,7 +536,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 else if (authorizedParty is null && jwt.Audiences.Count() > 1)
                     problems.Add("aud: the ID token also names other applications, and has no azp saying it was issued to this one.");
 
-                if (!jwt.Payload.TryGetValue("nonce", out var returnedNonce) || returnedNonce?.ToString() != nonce)
+                if (nonce is not null && (!jwt.Payload.TryGetValue("nonce", out var returnedNonce) || returnedNonce?.ToString() != nonce))
                     problems.Add("Nonce: the ID token doesn't carry the nonce sent with this login.");
                 if (jwt.Payload.TryGetValue("at_hash", out var atHash) && accessToken is not null && atHash?.ToString() != AccessTokenHash(accessToken, jwt.Header.Alg))
                     problems.Add("at_hash: the ID token doesn't belong to this access token.");
@@ -534,7 +551,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         if (problems.Count == 0)
         {
             step.Status = FlowStepStatus.Success;
-            step.ResponseExplanation = "ID token accepted: signature, issuer, audience, expiry and nonce all check out. The claims below are the decoded token, not the key endpoint's reply.";
+            step.ResponseExplanation = $"ID token accepted: {checks} all check out. The claims below are the decoded token, not the key endpoint's reply.";
         }
         else
         {
@@ -572,6 +589,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         await Task.WhenAny(redirectTask, authorizeStatus, Task.Delay(TimeSpan.FromSeconds(10), cancellationToken));
         if (authorizeStatus.IsCompletedSuccessfully && authorizeStatus.Result >= 400)
             await Task.WhenAny(redirectTask);
+        // Otherwise a cancelled run would read as an accepted request.
+        cancellationToken.ThrowIfCancellationRequested();
 
         return redirectTask.IsFaulted ? redirectTask.Exception?.InnerException as AuthorizeRequestRejectedException : null;
     }
@@ -635,6 +654,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             using var doc = JsonDocument.Parse(response.Body);
             var root = doc.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object)
+                return;
 
             void AddIfPresent(string jsonName, string explanationKey)
             {
@@ -1028,6 +1050,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                     ResponseExplanation = "The token endpoint returned a valid token response.",
                 };
                 yield return pollResponseStep;
+                if (HasIdToken(rawBody))
+                    yield return await ValidateIdTokenAsync(++step, "Your step 5.", rawBody, discovery, provider.ClientId, null, cancellationToken);
                 yield break;
             }
 
@@ -1166,6 +1190,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         AnnotateTokenResponseParameters(responseStep.Response);
         yield return responseStep;
+
+        if (status == FlowStepStatus.Success && HasIdToken(response?.Body))
+            yield return await ValidateIdTokenAsync(3, "Your step 3.", response?.Body, discovery, provider.ClientId, null, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -1549,6 +1576,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         AnnotateTokenResponseParameters(responseStep.Response);
         yield return responseStep;
+
+        if (status == FlowStepStatus.Success && HasIdToken(response?.Body))
+            yield return await ValidateIdTokenAsync(3, "In the old app:", response?.Body, discovery, provider.ClientId, null, cancellationToken);
     }
 
     private static Uri AddToQuery(Uri url, IReadOnlyList<(string Name, string Value)> extras)
@@ -1691,8 +1721,20 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             using var doc = JsonDocument.Parse(rawBody);
             var root = doc.RootElement;
-            var errorCode = root.TryGetProperty("error", out var e) ? e.GetString() ?? "unknown_error" : "unknown_error";
-            var description = root.TryGetProperty("error_description", out var d) ? d.GetString() ?? string.Empty : string.Empty;
+            // Gateways and rate limiters answer with JSON of their own, where "error" may be anything.
+            var errorCode = root.ValueKind == JsonValueKind.Object ? ReadString(root, "error") : null;
+            var description = root.ValueKind == JsonValueKind.Object ? ReadString(root, "error_description") ?? string.Empty : string.Empty;
+            if (errorCode is null)
+            {
+                return new FlowError
+                {
+                    ErrorCode = "unknown_error",
+                    RawResponse = rawBody,
+                    PlainEnglishExplanation = "The server returned an error that isn't in the OAuth format.",
+                    LikelyCauses = ["Too many requests", "A gateway or firewall answered in the provider's place"],
+                    ActionableFix = "Check the status code and the raw response body.",
+                };
+            }
 
             return new FlowError
             {

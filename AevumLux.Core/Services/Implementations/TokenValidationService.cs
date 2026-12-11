@@ -56,9 +56,10 @@ public sealed class TokenValidationService : ITokenValidationService
         var result = new CoreTokenValidationResult();
 
         var handler = new JwtSecurityTokenHandler();
-        if (!handler.CanReadToken(rawToken))
+        var problem = TokenShape.Problem(rawToken);
+        if (problem is not null || !handler.CanReadToken(rawToken))
         {
-            result.Checks.Add(Failed("Token Format", "The token is a well-formed JWT.", "The token could not be parsed as a JWT."));
+            result.Checks.Add(Failed("Token Format", "The token is a well-formed JWT.", problem ?? "The token could not be parsed as a JWT."));
             result.IsValid = false;
             return result;
         }

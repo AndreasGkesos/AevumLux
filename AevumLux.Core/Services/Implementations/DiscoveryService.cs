@@ -34,12 +34,23 @@ public sealed class DiscoveryService : IDiscoveryService
         _logger.LogInformation("Fetching discovery document from {Url}", discoveryUrl);
 
         var response = await _httpClient.GetAsync(discoveryUrl, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+            throw NoDocument(discoveryUrl, $"HTTP {(int)response.StatusCode}", response.StatusCode);
 
         var rawJson = await response.Content.ReadAsStringAsync(cancellationToken);
 
-        var document = JsonSerializer.Deserialize<DiscoveryDocument>(rawJson)
-            ?? throw new InvalidOperationException("Discovery endpoint returned an empty or unparseable response.");
+        DiscoveryDocument? document;
+        try
+        {
+            document = JsonSerializer.Deserialize<DiscoveryDocument>(rawJson);
+        }
+        catch (JsonException)
+        {
+            document = null;
+        }
+
+        if (document is null)
+            throw NoDocument(discoveryUrl, "the answer isn't a discovery document", response.StatusCode);
 
         document.RawJson = rawJson;
         document.FetchedAt = DateTime.UtcNow;
@@ -47,6 +58,13 @@ public sealed class DiscoveryService : IDiscoveryService
         _logger.LogInformation("Discovery document fetched successfully for issuer {Issuer}", document.Issuer);
         return document;
     }
+
+    private static HttpRequestException NoDocument(string url, string reason, System.Net.HttpStatusCode status) => new(
+        $"No discovery document at {url} ({reason}). Check the Issuer URL. It often has a path: " +
+        "Keycloak https://host/realms/{realm}, Microsoft Entra https://login.microsoftonline.com/{tenant-id}/v2.0, " +
+        "Okta's default server https://{domain}/oauth2/default.",
+        null,
+        status);
 
     private static string BuildDiscoveryUrl(string issuerUrl)
     {

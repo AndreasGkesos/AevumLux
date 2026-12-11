@@ -69,7 +69,7 @@ public sealed partial class TokenDiffViewModel : ObservableObject
         }
         catch (FormatException ex)
         {
-            ErrorMessage = $"Invalid token format. Make sure both boxes contain a complete JWT.\n\nDetail: {ex.Message}";
+            ErrorMessage = $"Both boxes need a token that can be decoded. {ex.Message}";
             _logger.LogWarning(ex, "Token diff failed: invalid token format.");
         }
         catch (Exception ex)

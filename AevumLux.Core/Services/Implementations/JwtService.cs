@@ -12,9 +12,10 @@ public sealed class JwtService : IJwtService
     {
         Guard.AgainstNullOrWhiteSpace(rawToken, nameof(rawToken));
 
+        if (TokenShape.Problem(rawToken) is { } problem)
+            throw new FormatException(problem);
+
         var parts = rawToken.Trim().Split('.');
-        if (parts.Length != 3)
-            throw new FormatException("Token must have exactly three Base64url segments separated by dots.");
 
         var header = DecodeSegment(parts[0]);
         var payload = DecodeSegment(parts[1]);

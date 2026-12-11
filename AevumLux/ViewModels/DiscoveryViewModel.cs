@@ -110,7 +110,9 @@ public sealed partial class DiscoveryViewModel : ObservableObject
         }
         catch (HttpRequestException ex)
         {
-            ErrorMessage = $"Could not reach the provider. Check the URL and your connection.\n\nDetail: {ex.Message}";
+            ErrorMessage = ex.StatusCode is null
+                ? $"Could not reach the provider. Check the URL and your connection.\n\nDetail: {ex.Message}"
+                : ex.Message;
             _logger.LogWarning(ex, "Discovery document fetch failed. ProviderUrl={ProviderUrl} Success=false", issuerUrl);
         }
         catch (Exception ex)

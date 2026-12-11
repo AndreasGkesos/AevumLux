@@ -122,7 +122,7 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
         }
         catch (FormatException ex)
         {
-            ErrorMessage = $"Invalid token format. Make sure you paste a complete JWT.\n\nDetail: {ex.Message}";
+            ErrorMessage = $"This token can't be decoded. {ex.Message}";
             _logger.LogWarning(ex, "JWT decode failed: invalid token format.");
         }
         catch (Exception ex)

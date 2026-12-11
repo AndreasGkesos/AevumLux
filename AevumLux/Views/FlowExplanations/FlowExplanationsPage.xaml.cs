@@ -29,7 +29,7 @@ public sealed partial class FlowExplanationsPage : Page
         if (PasswordTab is null)
             return;
 
-        FrameworkElement[] tabs = [StartTab, ClientCredentialsTab, AuthCodeTab, RefreshTab, DeviceTab, ImplicitTab, PasswordTab];
+        FrameworkElement[] tabs = [StartTab, TermsTab, ClientCredentialsTab, AuthCodeTab, RefreshTab, DeviceTab, ImplicitTab, PasswordTab];
         var selected = sender.Items.IndexOf(sender.SelectedItem);
         for (var i = 0; i < tabs.Length; i++)
             tabs[i].Visibility = i == selected ? Visibility.Visible : Visibility.Collapsed;

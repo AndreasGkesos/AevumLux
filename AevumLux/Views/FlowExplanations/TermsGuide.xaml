@@ -1,0 +1,124 @@
+﻿<UserControl
+    x:Class="AevumLux.Views.FlowExplanations.TermsGuide"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+            <Setter Property="FontSize" Value="21" />
+            <Setter Property="Margin" Value="0,16,0,0" />
+        </Style>
+        <Style x:Key="Sub" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+        </Style>
+        <Style x:Key="Check" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="10">
+        <TextBlock Style="{StaticResource Body}" Text="The words used in the guides, in plain language. Each one says where you set it up in the identity server you build, and the names are the same at any provider. Hosted products often call them something different, such as audience, app registration or API identifier." />
+        <TextBlock Style="{StaticResource Heading}" Text="Who is involved" />
+        <TextBlock Style="{StaticResource Sub}" Text="Identity server" />
+        <TextBlock Style="{StaticResource Body}" Text="The program that signs people in and issues tokens. Also called the identity provider (IdP), the authorization server or, for OpenID Connect, the OpenID provider." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Guide step 1: IdentityServer/Program.cs. Hosted products such as Duende, Keycloak, Auth0 or Entra do the same job." />
+        <TextBlock Style="{StaticResource Sub}" Text="User" />
+        <TextBlock Style="{StaticResource Body}" Text="The person who signs in, also called the resource owner. Client Credentials has no user: the program acts as itself." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: IdentityServer/Users.cs (alice and bob). The login page is the only place a password is typed." />
+        <TextBlock Style="{StaticResource Sub}" Text="Client" />
+        <TextBlock Style="{StaticResource Body}" Text="The program that wants tokens: a web app, single-page app, worker or device. It is not the user and not their browser. Each client is registered with the identity server, and nothing unregistered is accepted." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: The client entries in IdentityServer/Program.cs: my-app, my-web, my-worker, my-device." />
+        <TextBlock Style="{StaticResource Sub}" Text="API (resource server)" />
+        <TextBlock Style="{StaticResource Body}" Text="The service that accepts access tokens and protects data. It never sees a password. It checks the token it receives." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: The Api project, in AddJwtBearer." />
+        <TextBlock Style="{StaticResource Heading}" Text="What you set up on the server" />
+        <TextBlock Style="{StaticResource Sub}" Text="Client ID and client secret" />
+        <TextBlock Style="{StaticResource Body}" Text="The client ID names the client and is public. The secret proves a client is who it says it is, so only a program that can keep it private has one." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: The client entry in IdentityServer/Program.cs, and in the client's own code or configuration. Keep a real secret out of source control." />
+        <TextBlock Style="{StaticResource Sub}" Text="Public and confidential client" />
+        <TextBlock Style="{StaticResource Body}" Text="A confidential client runs where a secret stays secret: a server web app or a worker. A public client does not: a single-page app, a desktop or mobile app, a TV. It has no secret and relies on PKCE." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: my-web and my-worker are confidential. my-app is public." />
+        <TextBlock Style="{StaticResource Sub}" Text="Redirect URI" />
+        <TextBlock Style="{StaticResource Body}" Text="Where the identity server sends the browser back after sign-in, carrying the code. It must be registered for the client and match exactly, down to the port and trailing slash. This stops a stolen link sending the code elsewhere." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: RedirectUris in the client entry. The value in your app must be the same." />
+        <TextBlock Style="{StaticResource Sub}" Text="Grant (grant type)" />
+        <TextBlock Style="{StaticResource Body}" Text="The way a client gets tokens: authorization_code, client_credentials, refresh_token or device_code. Each client is allowed only the grants it needs." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Permissions.GrantTypes in the client entry." />
+        <TextBlock Style="{StaticResource Sub}" Text="Scope" />
+        <TextBlock Style="{StaticResource Body}" Text="A permission the client asks for, such as api. The server may give less than was asked, and the token says what it gave. Three have special meaning: openid (give me an ID token), profile (the user's name) and offline_access (give me a refresh token)." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: The scope is registered once, then allowed per client. Guide step 1, &quot;What you just set up&quot;." />
+        <TextBlock Style="{StaticResource Sub}" Text="Resource and audience" />
+        <TextBlock Style="{StaticResource Body}" Text="The resource is the API a token is meant for. It ends up in the token's aud claim (audience). The API refuses tokens whose aud is not itself, so a token stolen from one API is useless at another." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Resources on the scope in IdentityServer/Program.cs, and Audience in the API's AddJwtBearer." />
+        <TextBlock Style="{StaticResource Sub}" Text="Signing keys" />
+        <TextBlock Style="{StaticResource Body}" Text="The identity server signs each token with a private key. The API checks the signature with the matching public key, which it downloads from the server's JWKS address. That is how it trusts a token without asking the server each time." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: AddEphemeralSigningKey in the sample, so every restart makes new keys and old tokens stop working. A real server keeps its keys." />
+        <TextBlock Style="{StaticResource Sub}" Text="Endpoints and discovery" />
+        <TextBlock Style="{StaticResource Body}" Text="The server's addresses: /authorize (the browser goes here), /token (the app goes here), /device for devices. The discovery document at /.well-known/openid-configuration lists them all, so a client needs only the issuer URL." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: SetAuthorizationEndpointUris and the other endpoint lines in IdentityServer/Program.cs." />
+        <TextBlock Style="{StaticResource Heading}" Text="Tokens and what is in them" />
+        <TextBlock Style="{StaticResource Sub}" Text="Access token" />
+        <TextBlock Style="{StaticResource Body}" Text="What the client sends to an API to prove it may call it. It is for the API, not for the client to read. It lives for minutes." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Its lifetime is set on the server. The Refresh Token guide shows how." />
+        <TextBlock Style="{StaticResource Sub}" Text="ID token" />
+        <TextBlock Style="{StaticResource Body}" Text="Tells the client who signed in. It is for the client only, and an API must refuse it as a credential. Only the openid scope gives you one." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Asked for with the openid scope." />
+        <TextBlock Style="{StaticResource Sub}" Text="Refresh token" />
+        <TextBlock Style="{StaticResource Body}" Text="Gets a new access token without making the user sign in again. It lives much longer, so it is stored with care. Asked for with offline_access." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Refresh Token guide. The server may rotate it: each use returns a new one." />
+        <TextBlock Style="{StaticResource Sub}" Text="Refresh token rotation" />
+        <TextBlock Style="{StaticResource Body}" Text="Each time a refresh token is used, the server returns a new one and retires the old one. If an old one is used again, the server treats it as stolen and can cancel the newer one too. A short grace period lets a retry after a network error succeed." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: OpenIddict does it by default. The Refresh Token guide shows the lifetimes (Lifetimes.cs) and how to see reuse fail." />
+        <TextBlock Style="{StaticResource Sub}" Text="Claim" />
+        <TextBlock Style="{StaticResource Body}" Text="One statement inside a token, such as sub (who), scope (what) or exp (until when). A token is a signed set of claims. A JWT is the common format: three parts, readable in JWT Decoder." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: IdentityServer/Program.cs, in /authorize, where claims are put on the token." />
+        <TextBlock Style="{StaticResource Sub}" Text="Issuer (iss), subject (sub), exp" />
+        <TextBlock Style="{StaticResource Body}" Text="iss says which server made the token and must match what the API expects. sub identifies the user (or the client, with no user) and does not change. exp is when it stops being valid." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Token Validator checks all three." />
+        <TextBlock Style="{StaticResource Sub}" Text="Clock skew" />
+        <TextBlock Style="{StaticResource Body}" Text="The API's clock and the server's clock are never exactly the same, so validators accept a token a few minutes after exp. ASP.NET allows 5 minutes. That is why an expired token can still work for a while." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: ClockSkew in the API's AddJwtBearer. The Refresh Token guide sets it to zero so you can see the 401." />
+        <TextBlock Style="{StaticResource Heading}" Text="Talking to the API and staying signed in" />
+        <TextBlock Style="{StaticResource Sub}" Text="Bearer token and the Authorization header" />
+        <TextBlock Style="{StaticResource Body}" Text="A bearer token works for whoever holds it, like cash, so keep it private. The client sends it in a header: Authorization: Bearer &lt;token&gt;. Never put it in a URL, where it gets logged." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: The client code that calls the API, and curl.exe in the guides. The API reads it in AddJwtBearer." />
+        <TextBlock Style="{StaticResource Sub}" Text="401 and 403" />
+        <TextBlock Style="{StaticResource Body}" Text="401 means the API doesn't know who you are: no token, an expired one, or one it doesn't accept. 403 means it knows who you are and the answer is no: the token lacks the permission." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: 401 comes from AddJwtBearer in the API. 403 comes from the API's authorization policy, which checks the scope." />
+        <TextBlock Style="{StaticResource Sub}" Text="Session cookie" />
+        <TextBlock Style="{StaticResource Body}" Text="After sign-in, a web app keeps the user signed in with its own cookie, separate from the tokens. The identity server keeps its own cookie too. That one is why a second sign-in skips the login page." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: AddCookie in WebApp/Program.cs (MyAuth.WebApp) and in the server (MyAuth.Server). A private browser window starts with none." />
+        <TextBlock Style="{StaticResource Sub}" Text="Front channel and back channel" />
+        <TextBlock Style="{StaticResource Body}" Text="The front channel goes through the user's browser: the redirect to /authorize and the redirect back. Anyone can see it, so it carries no secrets. The back channel is your server calling the identity server directly, as with /token. A secret is safe there, and the browser's F12 doesn't show it." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: /authorize is front channel. /token is back channel for a web app or worker, so read the terminals, not F12. A single-page app calls /token from the browser, so F12 shows it." />
+        <TextBlock Style="{StaticResource Sub}" Text="CORS and origin" />
+        <TextBlock Style="{StaticResource Body}" Text="An origin is scheme, host and port together. A browser stops a page from reading answers from another origin unless that server allows it. A single-page app at localhost:7890 needs the identity server and the API to allow it. Server-side code is not affected, so only a SPA sees this error, and only in the browser console." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: The AddCors and UseCors lines in IdentityServer/Program.cs and Api/Program.cs, naming http://localhost:7890." />
+        <TextBlock Style="{StaticResource Heading}" Text="Protecting the flow" />
+        <TextBlock Style="{StaticResource Sub}" Text="Authorization code" />
+        <TextBlock Style="{StaticResource Body}" Text="A short-lived, single-use code the browser brings back to the client. It is not a token. The client swaps it at /token, where it also proves who it is, for the real tokens." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Created by the server at /authorize, then used at /token." />
+        <TextBlock Style="{StaticResource Sub}" Text="PKCE" />
+        <TextBlock Style="{StaticResource Body}" Text="The client makes a random secret (code_verifier), sends only its hash (code_challenge) when it starts, and shows the secret when it swaps the code. Someone who steals the code cannot use it. Public clients need it, and current advice is to use it everywhere." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: RequireProofKeyForCodeExchange on the server. The client library does the rest." />
+        <TextBlock Style="{StaticResource Sub}" Text="State and nonce" />
+        <TextBlock Style="{StaticResource Body}" Text="state is a random value the client sends and checks on return, to know the response answers its own request. nonce is the same idea for the ID token. Your client library handles both." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Nothing to set on the server." />
+        <TextBlock Style="{StaticResource Heading}" Text="The device flow" />
+        <TextBlock Style="{StaticResource Sub}" Text="Device code, user code and verification page" />
+        <TextBlock Style="{StaticResource Body}" Text="The device asks the server for a device_code, a long secret that only the device keeps, and a user_code, a short code the person can type. The person opens the verification page on a phone or computer, types the user_code and approves. The device never sees the person's password." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: /connect/device starts it and /connect/verify is the verification page in the Device Code guide's server. The page is VerifyPage.cs." />
+        <TextBlock Style="{StaticResource Sub}" Text="Polling, interval and slow_down" />
+        <TextBlock Style="{StaticResource Body}" Text="While the person approves, the device asks /token again and again with its device_code, once every interval seconds. authorization_pending means not yet, so keep waiting. slow_down means too often: add 5 seconds. access_denied or expired_token means stop." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: The device program's loop in the Device Code guide. The server sets the interval." />
+    </StackPanel>
+</UserControl>

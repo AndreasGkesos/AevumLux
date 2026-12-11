@@ -1,4 +1,4 @@
-<UserControl
+﻿<UserControl
     x:Class="AevumLux.Views.FlowExplanations.AuthCodeGuide"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -32,6 +32,9 @@
         <TextBlock Style="{StaticResource Body}" Text="A person signs in at an identity server, and your app receives a short-lived code that it exchanges for tokens. PKCE ties the code to the app that started the sign-in, so a stolen code is useless. Use it for any app with a user.&#10;This guide takes you from an empty folder to a working sign-in: your own identity server, an API and a client." />
         <Button Content="First see it work: open in Flow Simulator" Click="OpenSimulator_Click" />
         <TextBlock Style="{StaticResource Body}" Text="That runs the flow against the bundled test server (user test-user, password test-password). If it says the test server isn't running, press Start there. Read each step there, then come back and build it." />
+        <TextBlock Style="{StaticResource Heading}" Text="The flow at a glance" />
+        <TextBlock Style="{StaticResource Body}" Text="Read it top to bottom. The numbers are the order things happen in. Steps 2 and 4 pass through the browser, so anyone can see them; the secret stays in the app and travels only in step 5." />
+        <controls:FlowDiagram File="auth-code.png" />
         <TextBlock Style="{StaticResource Heading}" Text="Before you start" />
         <TextBlock Style="{StaticResource Body}" Text="• The .NET 10 SDK (check with: dotnet --list-sdks)&#10;• In the commands, Microsoft.Bcl.Cryptography is added only to replace an older copy that has a known security flaw&#10;• Node.js 20 or later, only for a single-page app&#10;• A text editor, such as Visual Studio Code&#10;• An internet connection, to download packages&#10;• If PowerShell refuses to run npm or npx, run once: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned" />
         <TextBlock Style="{StaticResource Body}" Text="You'll run up to three programs at once, so use a separate terminal window for each:&#10;identity server http://localhost:5200 · API http://localhost:5100 · your app http://localhost:7890" />

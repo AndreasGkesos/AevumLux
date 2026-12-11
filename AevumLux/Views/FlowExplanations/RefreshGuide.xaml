@@ -1,4 +1,4 @@
-<UserControl
+﻿<UserControl
     x:Class="AevumLux.Views.FlowExplanations.RefreshGuide"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -33,6 +33,9 @@
         <TextBlock Style="{StaticResource Body}" Text="This guide continues from Authorization Code + PKCE. Build that one first, then make the changes below." />
         <Button Content="First see it work: get a refresh token in Flow Simulator" Click="OpenSimulator_Click" />
         <TextBlock Style="{StaticResource Body}" Text="Sign in there, copy the refresh_token from the token response, change the flow to Refresh Token, paste it and run." />
+        <TextBlock Style="{StaticResource Heading}" Text="The flow at a glance" />
+        <TextBlock Style="{StaticResource Body}" Text="What happens when an access token runs out, and the app renews it without bothering the user." />
+        <controls:FlowDiagram File="refresh-token.png" />
         <TextBlock Style="{StaticResource Heading}" Text="1. Change the identity server" />
         <TextBlock Style="{StaticResource Body}" Text="It already issues refresh tokens: the client may use the flow, and the app asks for offline_access. Set how long tokens last. In IdentityServer/Program.cs, paste these lines inside AddServer, just above options.UseAspNetCore():&#10;Then stop the server with Ctrl+C and start it again. Restart the API too (Ctrl+C, dotnet run), so it uses the new server's keys." />
         <controls:CodeSample Caption="Add to: IdentityServer/Program.cs" File="refresh-token\IdentityServer\Lifetimes.cs.txt" />

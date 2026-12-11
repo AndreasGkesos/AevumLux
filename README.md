@@ -20,7 +20,7 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 | Flow Simulator | Authorization Code + PKCE (public or confidential), Client Credentials, Device Code, Refresh Token, and the deprecated Implicit and Password flows, shown request by request with an "In your app" note for each step and a copyable `curl.exe` command. ID tokens are validated, a provider's refusal is shown in its own words, and steps that couldn't be observed in the sign-in window say so |
 | Providers | Save a provider's issuer, JWKS URI, client ID, redirect URI, scope and extra parameters. Client secrets are never saved |
 | Session History | What you typed and what you got back; cleared on close |
-| Flow Explanations | Which flow to use, then a guide per flow for building it yourself: identity server, API and client in C# or TypeScript, with what you should see at each step and what to check when it fails. Implicit and Password explain how to move away |
+| Flow Explanations | Which flow to use, a Terms tab with the words the guides use and where each is set up, then a guide per flow for building it yourself: identity server, API and client in C# or TypeScript, with what you should see at each step and what to check when it fails. Implicit and Password explain how to move away |
 | Settings | Show or hide the explanations (on by default), run the bundled test identity server, open the log folder, set the log level and delete your data |
 
 ### Provider-specific parameters

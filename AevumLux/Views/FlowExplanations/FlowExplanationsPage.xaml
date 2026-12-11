@@ -36,6 +36,7 @@
 
         <SelectorBar Grid.Row="1" Margin="16,8,16,0" MaxWidth="1116" HorizontalAlignment="Stretch" SelectionChanged="Flow_SelectionChanged">
             <SelectorBarItem Text="Start here" IsSelected="True" />
+            <SelectorBarItem Text="Terms" />
             <SelectorBarItem Text="Client Credentials" />
             <SelectorBarItem Text="Authorization Code + PKCE" />
             <SelectorBarItem Text="Refresh Token" />
@@ -111,6 +112,8 @@
                         <TextBlock Style="{StaticResource PageCaptionTextBlockStyle}" Opacity="0.7" Text="New to this? Start with Authorization Code + PKCE: Refresh Token builds on it." TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
+
+                <local:TermsGuide x:Name="TermsTab" Visibility="Collapsed" />
 
                 <!-- ================= Client Credentials ================= -->
                 <local:ClientCredentialsGuide x:Name="ClientCredentialsTab" Visibility="Collapsed" />

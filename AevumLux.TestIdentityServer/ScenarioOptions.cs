@@ -89,4 +89,34 @@ public sealed class ScenarioClient
     /// needing its own process with its own server-wide lifetime.
     /// </summary>
     public TimeSpan? AccessTokenLifetime { get; set; }
+
+    /// <summary>
+    /// Adds a Cancel button to the sign-in page. Pressing it ends the request the way a person saying
+    /// no does: the browser is sent back to the app with error=access_denied and the state. (The
+    /// device flow's approval screen always has Allow and Cancel, so it needs no setting.)
+    /// </summary>
+    public bool OfferDecline { get; set; }
+
+    /// <summary>
+    /// Put the access token's permissions in "scp" (a space-separated string) and add a "roles" list,
+    /// the way Microsoft Entra does, instead of the standard "scope" claim.
+    /// </summary>
+    public bool ScopeAsScp { get; set; }
+
+    /// <summary>The values of the "roles" claim, used with <see cref="ScopeAsScp"/>.</summary>
+    public List<string> Roles { get; set; } = [];
+
+    /// <summary>
+    /// When set, only these scopes are granted, whatever was asked for. The token response says which.
+    /// </summary>
+    public List<string>? GrantedScopes { get; set; }
+
+    /// <summary>How long a code from /authorize stays valid. Zero means it has already expired when the app gets it.</summary>
+    public TimeSpan? AuthorizationCodeLifetime { get; set; }
+
+    /// <summary>How long a refresh token stays valid. Zero means it has already expired when the app gets it.</summary>
+    public TimeSpan? RefreshTokenLifetime { get; set; }
+
+    /// <summary>How long a device_code and its user_code stay valid.</summary>
+    public TimeSpan? DeviceCodeLifetime { get; set; }
 }

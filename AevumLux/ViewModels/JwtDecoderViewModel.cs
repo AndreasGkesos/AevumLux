@@ -37,6 +37,10 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
     [ObservableProperty]
     private string _signatureWarning = string.Empty;
 
+    /// <summary>Set when the permissions are named something other than "scope"; empty otherwise.</summary>
+    [ObservableProperty]
+    private string _permissionHint = string.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
     private bool _hasResult;
@@ -75,6 +79,7 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
     {
         ErrorMessage = null;
         HasResult = false;
+        PermissionHint = string.Empty;
         HeaderClaims.Clear();
         PayloadClaims.Clear();
 
@@ -86,6 +91,7 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
         {
             var info = _jwtService.Decode(token);
             SignatureWarning = SignatureNotice.For(info);
+            PermissionHint = PermissionClaimNotice.For(info);
             RawJson = JsonSerializer.Serialize(new { header = info.Header, payload = info.Payload }, RawJsonOptions);
 
             PopulateClaims(HeaderClaims, info.Header);

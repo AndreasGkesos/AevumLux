@@ -99,6 +99,11 @@
                         IsClosable="False"
                         Severity="Warning"
                         Message="{x:Bind ViewModel.SignatureWarning, Mode=OneWay}" />
+                    <InfoBar
+                        IsOpen="{x:Bind ViewModel.PermissionHint, Mode=OneWay, Converter={StaticResource StringToBoolConverter}}"
+                        IsClosable="False"
+                        Severity="Informational"
+                        Message="{x:Bind ViewModel.PermissionHint, Mode=OneWay}" />
                 </StackPanel>
 
                 <Pivot Grid.Row="1">

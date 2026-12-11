@@ -1,0 +1,28 @@
+{
+  "name": "ac-narrow-scope",
+  "description": "The app asks for api and offline_access, but the server grants only api. The token response says so in scope, there is no refresh token, and the app has to notice instead of assuming it got everything it asked for.",
+  "clients": [
+    {
+      "clientId": "ac-narrow-scope",
+      "clientSecret": "",
+      "displayName": "AC - Narrower Scope",
+      "allowedScopes": [
+        "api",
+        "offline_access"
+      ],
+      "grantTypes": [
+        "authorization_code",
+        "refresh_token"
+      ],
+      "redirectUris": [
+        "http://localhost:7890/callback"
+      ],
+      "isPublicClient": true,
+      "testUsername": "test-user",
+      "testPassword": "test-password",
+      "grantedScopes": [
+        "api"
+      ]
+    }
+  ]
+}

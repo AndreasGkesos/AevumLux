@@ -214,7 +214,7 @@
                                     Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=AuthorizationCodePkce, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
 
                                 <TextBlock
-                                    Text="Device Code shows a user_code and opens a real sign-in popup on the verification URL — sign in with a user of the provider (the test scenarios' users are listed in SCENARIOS.md), then the poll step picks up the approval within a couple of attempts."
+                                    Text="Device Code shows a user_code and opens a real sign-in popup on the verification URL — sign in with a user of the provider (the test scenarios' users are listed in SCENARIOS.md), press Allow on the approval screen, then the poll step picks up the approval within a couple of attempts."
                                     Style="{StaticResource CaptionTextBlockStyle}"
                                     Opacity="0.6"
                                     TextWrapping="Wrap"

@@ -72,9 +72,9 @@
         <TextBlock Style="{StaticResource Heading}" Text="6. When it fails" />
         <TextBlock Style="{StaticResource Body}" Text="Start with the terminal where the identity server runs: it logs every request it receives and why it refused one. Then run the same values in Flow Simulator and compare."/>
         <TextBlock Style="{StaticResource Sub}" Text="invalid_grant" />
-        <TextBlock Style="{StaticResource Body}" Text="The refresh token expired, was revoked, was already used, or the server restarted. Send the user to sign in again; retrying won't help." />
+        <TextBlock Style="{StaticResource Body}" Text="The refresh token expired, was revoked, was already used, or the server restarted. Send the user to sign in again; retrying won't help. To see it, pick the scenario RT — Expired Refresh Token in Flow Simulator: run Authorization Code + PKCE, then Refresh Token with the token you got." />
         <TextBlock Style="{StaticResource Sub}" Text="No refresh_token in the response" />
-        <TextBlock Style="{StaticResource Body}" Text="The app didn't ask for offline_access, or the client isn't allowed the flow. Google uses access_type=offline instead of the scope." />
+        <TextBlock Style="{StaticResource Body}" Text="The app didn't ask for offline_access, or the client isn't allowed the flow. Google uses access_type=offline instead of the scope. A server can also grant less than you asked: read scope in the token response. The scenario AC — Narrower Scope shows it." />
         <TextBlock Style="{StaticResource Sub}" Text="Users are signed out at random" />
         <TextBlock Style="{StaticResource Body}" Text="Two parts of the app are refreshing at once, or the new refresh token isn't being stored." />
         <TextBlock Style="{StaticResource Sub}" Text="The API accepts an expired token" />

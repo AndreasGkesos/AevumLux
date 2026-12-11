@@ -125,7 +125,7 @@ Discovery Explorer, JWT Decoder, Token Validator, Token Actions and Token Diff w
 
 ### Trying Flow Simulator
 
-Flow Simulator needs a running OAuth/OIDC server to actually call. This repo includes one for exactly that — `AevumLux.TestIdentityServer`, a small self-hosted OpenIddict-based server with eleven pre-seeded test scenarios (happy paths, common mistakes, a provider error page and an ID token that must be rejected). Picking one selects its flow; client secrets and test users are listed in `SCENARIOS.md`. The main app manages it for you:
+Flow Simulator needs a running OAuth/OIDC server to actually call. This repo includes one for exactly that — `AevumLux.TestIdentityServer`, a small self-hosted OpenIddict-based server with eighteen pre-seeded test scenarios (happy paths, common mistakes, a provider error page, an ID token that must be rejected, a user who cancels, Entra-style `scp` and `roles` claims, a narrower scope than asked for, and expired codes and tokens). Picking one selects its flow; client secrets and test users are listed in `SCENARIOS.md`. The main app manages it for you:
 
 - On first run, AevumLux automatically publishes `AevumLux.TestIdentityServer` as a self-contained executable into a `TestIdp\` folder next to its own `.exe` — no manual `dotnet run`, no second terminal.
 - In **Settings**, with **Show flow explanations** on (the default), there is a **Test Identity Provider** section — a status indicator, Start/Stop buttons, the local URL it's running on, and a live console log.

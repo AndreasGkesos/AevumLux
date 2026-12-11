@@ -92,6 +92,61 @@ builder.Services.AddOpenIddict()
             })
             .SetOrder(OpenIddictServerHandlers.GenerateIdentityToken.Descriptor.Order - 1));
 
+        // Entra-style access tokens: the permissions travel in "scp" and the roles in "roles",
+        // and there is no "scope" claim. An API that only reads "scope" rejects them.
+        options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
+            .UseInlineHandler(context =>
+            {
+                if (context.AccessTokenPrincipal is { } accessToken
+                    && context.Request?.ClientId is { } clientId
+                    && clientsById.TryGetValue(clientId, out var client)
+                    && client.ScopeAsScp)
+                {
+                    var scopes = accessToken.GetScopes();
+                    accessToken.SetScopes();
+                    accessToken.SetClaim("scp", string.Join(' ', scopes));
+                    accessToken.SetClaims("roles", [.. client.Roles]);
+                }
+
+                return default;
+            })
+            .SetOrder(OpenIddictServerHandlers.GenerateAccessToken.Descriptor.Order - 1));
+
+        // Says in the token response which scopes were really granted.
+        options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
+            .UseInlineHandler(context =>
+            {
+                if (context.EndpointType == OpenIddictServerEndpointType.Token
+                    && context.AccessTokenPrincipal is { } accessToken
+                    && context.Request?.ClientId is { } clientId
+                    && clientsById.TryGetValue(clientId, out var client)
+                    && client.GrantedScopes is not null)
+                {
+                    context.Response.Scope = string.Join(' ', client.GrantedScopes);
+                }
+
+                return default;
+            })
+            .SetOrder(OpenIddictServerHandlers.GenerateAccessToken.Descriptor.Order - 1));
+
+        // A device_code and user_code with their own, shorter life.
+        options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
+            .UseInlineHandler(context =>
+            {
+                if (context.EndpointType == OpenIddictServerEndpointType.Device
+                    && context.Request?.ClientId is { } clientId
+                    && clientsById.TryGetValue(clientId, out var client)
+                    && client.DeviceCodeLifetime is { } lifetime)
+                {
+                    var expires = DateTimeOffset.UtcNow + lifetime;
+                    context.DeviceCodePrincipal?.SetExpirationDate(expires);
+                    context.UserCodePrincipal?.SetExpirationDate(expires);
+                }
+
+                return default;
+            })
+            .SetOrder(OpenIddictServerHandlers.GenerateDeviceCode.Descriptor.Order - 1));
+
         // Server-wide default (15 minutes) — individual clients can override this on their own
         // issued tokens via ClaimsIdentity.SetAccessTokenLifetime at sign-in time (see
         // ApplyAccessTokenLifetimeOverride below), which is what lets cc-expired-tokens get a
@@ -175,11 +230,16 @@ app.MapMethods("/connect/authorize", ["GET", "POST"], async (HttpContext httpCon
     var (username, password) = ResolveLoginCredentials(request.ClientId);
 
     if (httpContext.Request.Method == HttpMethods.Get)
-        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password), "text/html");
+        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, offerDecline: OffersDecline(request.ClientId)), "text/html");
 
     var form = await httpContext.Request.ReadFormAsync();
+
+    // The person pressed Cancel. OpenIddict sends the browser back to the redirect URI with the error and the state.
+    if (form["decline"] == "1" && clientsById.TryGetValue(request.ClientId ?? "", out var decliner) && decliner.OfferDecline)
+        return Results.Forbid(DeclineProperties("The user did not allow the app to sign them in."), [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
+
     if (form["username"] != username || form["password"] != password)
-        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, invalidAttempt: true), "text/html");
+        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, invalidAttempt: true, offerDecline: OffersDecline(request.ClientId)), "text/html");
 
     var applicationManager = httpContext.RequestServices.GetRequiredService<IOpenIddictApplicationManager>();
     var application = await applicationManager.FindByClientIdAsync(request.ClientId!)
@@ -193,9 +253,10 @@ app.MapMethods("/connect/authorize", ["GET", "POST"], async (HttpContext httpCon
     identity.SetClaim(Claims.Subject, "test-user-001");
     identity.SetClaim(Claims.Name, "Test User");
     identity.SetClaim(Claims.Email, "test-user@example.test");
-    identity.SetScopes(request.GetScopes());
+    identity.SetScopes(GrantedScopesFor(request));
     identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
     ApplyAccessTokenLifetimeOverride(identity, request.ClientId);
+    ApplyOtherLifetimeOverrides(identity, request.ClientId);
 
     foreach (var claim in identity.Claims)
         claim.SetDestinations(Destinations.AccessToken, Destinations.IdentityToken);
@@ -216,7 +277,13 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     // correlation itself when this endpoint calls AuthenticateAsync(OpenIddict's own scheme).
     // That's why credential check (cookie sign-in) and user_code check (OpenIddict's own) are
     // two separate steps here, matching OpenIddict's own device-flow sample pattern.
-    if (httpContext.Request.Method == HttpMethods.Post)
+    //
+    // Like a real provider, the person then sees an approval screen ("Allow this device?") and
+    // chooses Allow or Cancel. The two buttons post to this same endpoint with decision=allow or
+    // decision=deny in the URL, which is also how the sign-in window knows the person has finished.
+    var isDecision = httpContext.Request.Query.ContainsKey("decision");
+
+    if (httpContext.Request.Method == HttpMethods.Post && !isDecision)
     {
         var form = await httpContext.Request.ReadFormAsync();
         if (form["username"] != DefaultTestUsername || form["password"] != DefaultTestPassword)
@@ -236,10 +303,7 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     // code entry page. Once signed in via the cookie scheme, OpenIddict's own middleware
     // handles correlating request.UserCode with a pending device authorization.
     var cookieAuthentication = await httpContext.AuthenticateAsync(CookieScheme);
-    if (!cookieAuthentication.Succeeded)
-        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", DefaultTestUsername, DefaultTestPassword, requireUserCode: true), "text/html");
-
-    if (string.IsNullOrEmpty(request.UserCode))
+    if (!cookieAuthentication.Succeeded || string.IsNullOrEmpty(request.UserCode))
         return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", DefaultTestUsername, DefaultTestPassword, requireUserCode: true), "text/html");
 
     // Signed in AND a user_code is present — ask OpenIddict itself whether that code matches
@@ -248,10 +312,21 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     // genuine code carries the client_id of the device that requested it. Signing in without
     // that check throws ArgumentNullException while OpenIddict tries to redeem the code.
     var deviceAuthentication = await httpContext.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+    var deviceClientId = deviceAuthentication.Principal?.GetClaim(Claims.ClientId);
 
-    if (string.IsNullOrEmpty(deviceAuthentication.Principal?.GetClaim(Claims.ClientId)))
-        // 400, not 200: InteractivePageWindow treats a 200 here as "approved" and closes the popup.
+    if (string.IsNullOrEmpty(deviceClientId))
         return Results.Content(LoginPage.Render("", DefaultTestUsername, DefaultTestPassword, invalidAttempt: true, requireUserCode: true), "text/html", statusCode: StatusCodes.Status400BadRequest);
+
+    // First visit with a valid code: ask the person to allow or refuse.
+    if (!isDecision)
+    {
+        var deviceName = clientsById.TryGetValue(deviceClientId, out var deviceClient) ? deviceClient.DisplayName : deviceClientId;
+        return Results.Content(ConsentPage.Render(request.UserCode!, deviceName, deviceAuthentication.Principal!.GetScopes()), "text/html");
+    }
+
+    // The person pressed Cancel: the device's next poll answers access_denied.
+    if (httpContext.Request.Query["decision"] == "deny")
+        return Results.Forbid(DeclineProperties("The user refused to let the device sign in."), [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
 
     var identity = new ClaimsIdentity(
         authenticationType: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
@@ -263,7 +338,7 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     // The verification request carries only the user code; the scopes are those the device asked for.
     identity.SetScopes(deviceAuthentication.Principal!.GetScopes());
     identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
-    ApplyAccessTokenLifetimeOverride(identity, request.ClientId);
+    ApplyAccessTokenLifetimeOverride(identity, deviceClientId);
 
     foreach (var claim in identity.Claims)
         claim.SetDestinations(Destinations.AccessToken);
@@ -389,6 +464,32 @@ app.Run();
 /// client's tokens on this same running server. No-op when the client has no override — those
 /// tokens just use the server-wide default set via options.SetAccessTokenLifetime above.
 /// </summary>
+bool OffersDecline(string? clientId) =>
+    clientId is not null && clientsById.TryGetValue(clientId, out var c) && c.OfferDecline;
+
+AuthenticationProperties DeclineProperties(string description) => new(new Dictionary<string, string?>
+{
+    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.AccessDenied,
+    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = description,
+});
+
+// The scopes asked for, cut down to what the client's scenario grants (all of them by default).
+IEnumerable<string> GrantedScopesFor(OpenIddictRequest request) =>
+    request.ClientId is not null && clientsById.TryGetValue(request.ClientId, out var c) && c.GrantedScopes is { } granted
+        ? request.GetScopes().Where(granted.Contains)
+        : request.GetScopes();
+
+void ApplyOtherLifetimeOverrides(ClaimsIdentity identity, string? clientId)
+{
+    if (clientId is null || !clientsById.TryGetValue(clientId, out var client))
+        return;
+
+    if (client.AuthorizationCodeLifetime is { } code)
+        identity.SetAuthorizationCodeLifetime(code);
+    if (client.RefreshTokenLifetime is { } refresh)
+        identity.SetRefreshTokenLifetime(refresh);
+}
+
 void ApplyAccessTokenLifetimeOverride(ClaimsIdentity identity, string? clientId)
 {
     if (clientId is not null

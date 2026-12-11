@@ -1,6 +1,6 @@
 # Scenarios
 
-Each scenario is a JSON file under `Scenarios/` that configures a client (secret, scopes, redirect URIs, and — for `cc-expired-tokens` only — an access token lifetime override). **Every scenario's client is loaded and registered together when the test IdentityServer starts** — there's no environment variable or launch profile to pick, and no need to restart the server to switch between them. See `SETUP.md` for how to run the server (there's only one way now).
+Each scenario is a JSON file under `Scenarios/` that configures a client (secret, scopes, redirect URIs, and, for some, a token or code lifetime, a Cancel button, or an unusual token shape). **Every scenario's client is loaded and registered together when the test IdentityServer starts** — there's no environment variable or launch profile to pick, and no need to restart the server to switch between them. See `SETUP.md` for how to run the server (there's only one way now).
 
 Kept intentionally small — common real-world mistakes, not an exhaustive matrix.
 
@@ -163,6 +163,82 @@ This test IdP has no real user store or consent screen, but it does show a real 
 
 ---
 
+## ac-user-declines
+
+**What it demonstrates:** The person presses **Cancel: don't allow** on the sign-in page. A correct server sends the browser back to your redirect URI with `error=access_denied` and the same `state`, and no code. Many apps only ever expect a `code` and fail on this.
+
+**Client to use in AevumLux (seeded automatically as "AC — User Declines"):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `ac-user-declines` |
+| Client Secret | *(none — public client)* |
+| Redirect URI | `http://localhost:7890/callback` |
+| Scope | `openid api offline_access` |
+
+**Login page credentials:** `test-user` / `test-password`.
+
+**Expected result:** The sign-in step ends with `access_denied` and the description from the server, and the flow stops there. Signing in normally still works, so you can compare the two.
+
+---
+
+## ac-scp-roles
+
+**What it demonstrates:** Sign-in works, but the access token is shaped like one from Microsoft Entra: the permissions are in `scp` (one space-separated string), there is a `roles` list, and there is **no `scope` claim**. An API that reads only `scope` rejects it. Decode the token in JWT Decoder to see it.
+
+**Client to use in AevumLux (seeded automatically as "AC — scp and roles"):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `ac-scp-roles` |
+| Client Secret | *(none — public client)* |
+| Redirect URI | `http://localhost:7890/callback` |
+| Scope | `api` |
+
+**Login page credentials:** `test-user` / `test-password`.
+
+**Expected result:** Tokens are issued. In the access token, `scp` is `api` and `roles` is `["Orders.Read", "Orders.Write"]`. Paste it into JWT Decoder: a note above the claims says there is no `scope` claim. The lesson is that an API must read the claim its provider uses (`scope`, `scp` or `permissions`) or map them; one that reads only `scope` refuses this valid token.
+
+---
+
+## ac-narrow-scope
+
+**What it demonstrates:** You ask for `api offline_access` and the server grants only `api`. The token response says so in `scope`, and there is no refresh token. An app that assumes it got everything it asked for fails later, when it tries to refresh.
+
+**Client to use in AevumLux (seeded automatically as "AC — Narrower Scope"):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `ac-narrow-scope` |
+| Client Secret | *(none — public client)* |
+| Redirect URI | `http://localhost:7890/callback` |
+| Scope | `api offline_access` |
+
+**Login page credentials:** `test-user` / `test-password`.
+
+**Expected result:** `200 OK` with `scope` = `api` and no `refresh_token`.
+
+---
+
+## ac-expired-code
+
+**What it demonstrates:** The authorization code is already expired when the app gets it, as if the app had waited too long (or been paused in a debugger) before using it. Real codes live for about a minute.
+
+**Client to use in AevumLux (seeded automatically as "AC — Expired Code"):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `ac-expired-code` |
+| Client Secret | *(none — public client)* |
+| Redirect URI | `http://localhost:7890/callback` |
+| Scope | `api offline_access` |
+
+**Login page credentials:** `test-user` / `test-password`.
+
+**Expected result:** Sign-in works and a code comes back, then the token request fails with `400 invalid_grant`: "The specified authorization code is no longer valid." A code that was already used gives `invalid_grant` too, with a different description.
+
+---
+
 # Refresh Token
 
 Exchanging a long-lived refresh token for a new access token (and usually a new refresh token) without involving the user or the browser again — this is how a session outlives the access token's short expiry. There's no dedicated scenario config for this: run it directly from Flow Simulator after a successful `ac-happy-path` run, using the refresh_token from that response.
@@ -171,15 +247,34 @@ Exchanging a long-lived refresh token for a new access token (and usually a new 
 
 ---
 
+## rt-expired
+
+**What it demonstrates:** Sign-in works and a refresh token is issued, but it is already expired. Using it fails with `invalid_grant`, and the right thing for an app to do is send the person to sign in again, not retry.
+
+**Client to use in AevumLux (seeded automatically as "RT — Expired Refresh Token"):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `rt-expired` |
+| Client Secret | *(none — public client)* |
+| Redirect URI | `http://localhost:7890/callback` |
+| Scope | `api offline_access` |
+
+**Login page credentials:** `test-user` / `test-password`.
+
+**Expected result:** Run **Authorization Code + PKCE** with this client, copy the `refresh_token`, then run **Refresh Token** with it. The refresh fails with `400 invalid_grant`: "The specified refresh token is no longer valid."
+
+---
+
 # Device Code
 
 Signing in on a device that has no easy way to type a password — a CLI, a smart TV, a set-top box. The device asks the server for a `device_code` and a short `user_code`, shows the `user_code` and a URL, and polls the token endpoint in the background while the person enters that code on a *different* device (their phone, a nearby computer). Typical real-world use: `gh auth login`, streaming-service TV apps, smart home device setup.
 
-This test IdP has no real user store, but Flow Simulator opens a real popup on the verification URL — you have to type in the test credentials below and submit, same as Authorization Code's login step, before the poll loop can succeed.
+This test IdP has no real user store, but Flow Simulator opens a real popup on the verification URL — you type the user code and the test credentials below, as on a real verification page, and then answer an approval screen ("Allow this device?") with **Allow** or **Cancel**, before the poll loop can succeed.
 
 ## dc-happy-path
 
-**What it demonstrates:** Everything correctly configured. The device authorization request succeeds, a popup opens on the verification page for you to sign in, and once you submit the login form, polling picks up the approval and returns a valid access token.
+**What it demonstrates:** Everything correctly configured. The device authorization request succeeds, a popup opens on the verification page, you type the code and sign in, you press **Allow** on the approval screen, and polling picks up the approval and returns a valid access token.
 
 **Client to use in AevumLux (seeded automatically as "DC — Happy Path"):**
 | Field | Value |
@@ -195,7 +290,43 @@ This test IdP has no real user store, but Flow Simulator opens a real popup on t
 | Username | `test-user` |
 | Password | `test-password` |
 
-**Expected result:** Step 1 returns a `device_code`/`user_code` pair; step 2 opens a popup on the verification URL — sign in with the credentials above; step 3 polls and succeeds within a few attempts once you've signed in, returning `200 OK` with a valid access token.
+**Expected result:** Step 1 returns a `device_code`/`user_code` pair; step 2 opens a popup on the verification URL — type the user code, sign in with the credentials above and press Allow; step 3 polls and succeeds within a few attempts once you've allowed it, returning `200 OK` with a valid access token.
+
+---
+
+## dc-denied
+
+**What it demonstrates:** The person opens the verification page on the second device, types the user code, signs in and presses **Cancel** on the approval screen. The device's next poll gets `access_denied`. The device must stop polling and tell the person.
+
+**Client to use in AevumLux (seeded automatically as "DC — Denied"):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `dc-denied` |
+| Client Secret | *(none — public client)* |
+| Scope | `api` |
+
+**Login page credentials:** `test-user` / `test-password`.
+
+**Expected result:** Type the user code, sign in and press **Cancel** on the approval screen. The window closes by itself and the poll step fails with `access_denied`.
+
+---
+
+## dc-expired
+
+**What it demonstrates:** The device code lives for only 20 seconds. If nobody approves in time, the poll answers `expired_token`, and the device has to stop and start again.
+
+**Client to use in AevumLux (seeded automatically as "DC — Expired"):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `dc-expired` |
+| Client Secret | *(none — public client)* |
+| Scope | `api` |
+
+Open the sign-in window, don't sign in, close it, and wait.
+
+**Expected result:** The poll step keeps answering `authorization_pending` until the 20 seconds are up, then fails with `expired_token`.
 
 ---
 

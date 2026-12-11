@@ -1,0 +1,22 @@
+{
+  "name": "dc-expired",
+  "description": "The device code is valid for only 20 seconds. If nobody approves in time, the poll answers expired_token, and the device must stop and start again. Open the sign-in window, close it without signing in, and wait.",
+  "clients": [
+    {
+      "clientId": "dc-expired",
+      "clientSecret": "",
+      "displayName": "DC - Expired",
+      "allowedScopes": [
+        "api"
+      ],
+      "grantTypes": [
+        "device_code"
+      ],
+      "redirectUris": [],
+      "isPublicClient": true,
+      "testUsername": "test-user",
+      "testPassword": "test-password",
+      "deviceCodeLifetime": "00:00:20"
+    }
+  ]
+}

@@ -93,10 +93,78 @@ public static class ScenarioProviderSeeds
         },
         new OidcProvider
         {
+            Id = "scenario-ac-user-declines",
+            Name = "AC — User Declines",
+            IssuerUrl = IssuerUrl,
+            ClientId = "ac-user-declines",
+            RedirectUri = "http://localhost:7890/callback",
+            Scopes = "openid api offline_access",
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
+            Id = "scenario-ac-scp-roles",
+            Name = "AC — scp and roles",
+            IssuerUrl = IssuerUrl,
+            ClientId = "ac-scp-roles",
+            RedirectUri = "http://localhost:7890/callback",
+            Scopes = "api",
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
+            Id = "scenario-ac-narrow-scope",
+            Name = "AC — Narrower Scope",
+            IssuerUrl = IssuerUrl,
+            ClientId = "ac-narrow-scope",
+            RedirectUri = "http://localhost:7890/callback",
+            Scopes = "api offline_access",
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
+            Id = "scenario-ac-expired-code",
+            Name = "AC — Expired Code",
+            IssuerUrl = IssuerUrl,
+            ClientId = "ac-expired-code",
+            RedirectUri = "http://localhost:7890/callback",
+            Scopes = "api offline_access",
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
+            Id = "scenario-rt-expired",
+            Name = "RT — Expired Refresh Token",
+            IssuerUrl = IssuerUrl,
+            ClientId = "rt-expired",
+            RedirectUri = "http://localhost:7890/callback",
+            Scopes = "api offline_access",
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
             Id = "scenario-dc-happy-path",
             Name = "DC — Happy Path",
             IssuerUrl = IssuerUrl,
             ClientId = "dc-happy-path",
+            Scopes = "api",
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
+            Id = "scenario-dc-denied",
+            Name = "DC — Denied",
+            IssuerUrl = IssuerUrl,
+            ClientId = "dc-denied",
+            Scopes = "api",
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
+            Id = "scenario-dc-expired",
+            Name = "DC — Expired",
+            IssuerUrl = IssuerUrl,
+            ClientId = "dc-expired",
             Scopes = "api",
             Source = ProviderSource.Scenario,
         },

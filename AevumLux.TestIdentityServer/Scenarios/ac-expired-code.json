@@ -1,0 +1,26 @@
+{
+  "name": "ac-expired-code",
+  "description": "The authorization code is already expired when the app receives it, as if the app had waited too long before using it. Exchanging it at the token endpoint fails with invalid_grant.",
+  "clients": [
+    {
+      "clientId": "ac-expired-code",
+      "clientSecret": "",
+      "displayName": "AC - Expired Code",
+      "allowedScopes": [
+        "api",
+        "offline_access"
+      ],
+      "grantTypes": [
+        "authorization_code",
+        "refresh_token"
+      ],
+      "redirectUris": [
+        "http://localhost:7890/callback"
+      ],
+      "isPublicClient": true,
+      "testUsername": "test-user",
+      "testPassword": "test-password",
+      "authorizationCodeLifetime": "00:00:00"
+    }
+  ]
+}

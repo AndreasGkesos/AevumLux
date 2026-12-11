@@ -65,6 +65,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         ["expires_in_device"] = "Seconds until this device_code/user_code pair expires unapproved — after this, AevumLux has to request a new pair and show a new code.",
         ["username"] = "Typed into the identity provider's own login page, not an AevumLux field. This simulator's popup is an embedded browser though, so AevumLux can read the value, and shows it in the request below. A real app should open the system browser, where it can't.",
         ["password"] = "Typed into the identity provider's own login page. Masked in this list, but this simulator's embedded popup can read it, and the raw request body shows it in clear text. A real app using the system browser never sees it.",
+        ["error"] = "The standard OAuth error code the server sent back instead of a code. The same words appear in every provider, so a client can act on them.",
+        ["error_description"] = "A sentence for the developer, in the provider's own words. Not for showing to the person, and its wording differs between providers.",
+        ["decline"] = "Sent by the button the person pressed, not carried over from the authorize request. A provider with a Cancel or Deny button answers it by sending the browser back to your redirect_uri with error=access_denied.",
         ["carried_forward"] = "Carried forward from the original authorize request so the server can resume it once sign-in succeeds.",
         ["username_ropc"] = "The user's real username, typed into AevumLux's own UI and sent straight to the token endpoint — never to the identity provider's own login page. This is the anti-pattern this flow demonstrates.",
         ["password_ropc"] = "The user's real password, collected by AevumLux (masked here, but sent in the clear in the actual request body below). Compare to Authorization Code, where an app using the system browser never sees this value at all.",
@@ -299,7 +302,10 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 Body = redirectResult.ToString(),
                 Parameters =
                 [
-                    Explain("code", code ?? string.Empty),
+                    // No code when the server answered with an error instead.
+                    .. string.IsNullOrEmpty(code) ? Array.Empty<ParameterExplanation>() : [Explain("code", code)],
+                    .. error is null ? Array.Empty<ParameterExplanation>() : [Explain("error", error)],
+                    .. queryParams["error_description"] is { Length: > 0 } description ? [Explain("error_description", description)] : Array.Empty<ParameterExplanation>(),
                     Explain("state_echoed", returnedState ?? string.Empty, "state"),
                 ],
             },
@@ -642,7 +648,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             if (key is null || key is "username" or "password")
                 continue;
-            request.Parameters.Add(Explain("carried_forward", form[key] ?? string.Empty, key));
+            request.Parameters.Add(Explain(key == "decline" ? "decline" : "carried_forward", form[key] ?? string.Empty, key));
         }
     }
 

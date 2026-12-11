@@ -37,17 +37,20 @@ public sealed partial class InteractivePageWindow : Window
         Browser.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
         Browser.CoreWebView2.WebResourceResponseReceived += (_, args) =>
         {
-            // Only the GET carrying user_code (the one following the login form's POST
-            // redirect) can actually succeed — the initial GET has no user_code yet, and the
-            // login POST itself redirects rather than returning 200 directly. A 200 here means
-            // OpenIddict's Results.SignIn call succeeded: the code was approved.
-            if (args.Request.Method != "GET"
-                || !args.Request.Uri.StartsWith(verificationPath, StringComparison.OrdinalIgnoreCase)
-                || !args.Request.Uri.Contains("user_code=", StringComparison.OrdinalIgnoreCase)
-                || args.Response.StatusCode != 200)
+            // The test server's approval screen posts back with decision=allow or decision=deny in
+            // the address. Everything before that (the sign-in, the code, the approval screen
+            // itself) is the person still working. After Allow a 200 means the code was approved;
+            // after Cancel the person is finished whatever page the server shows.
+            var uri = args.Request.Uri;
+            if (!uri.StartsWith(verificationPath, StringComparison.OrdinalIgnoreCase)
+                || !uri.Contains("decision=", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
+
+            var denied = uri.Contains("decision=deny", StringComparison.OrdinalIgnoreCase);
+            if (args.Response.StatusCode != 200 && !denied)
+                return;
 
             // Deferred to the UI thread's next dispatch cycle, same reasoning as
             // AuthorizePopupWindow: closing the Window (tearing down CoreWebView2) from inside

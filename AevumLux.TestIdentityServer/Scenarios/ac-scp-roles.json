@@ -1,0 +1,29 @@
+{
+  "name": "ac-scp-roles",
+  "description": "Sign-in works, but the access token is shaped like one from Microsoft Entra: the permissions are in scp (a space-separated string), there is a roles list, and there is no scope claim. An API that only reads scope rejects it.",
+  "clients": [
+    {
+      "clientId": "ac-scp-roles",
+      "clientSecret": "",
+      "displayName": "AC - scp and roles",
+      "allowedScopes": [
+        "api"
+      ],
+      "grantTypes": [
+        "authorization_code",
+        "refresh_token"
+      ],
+      "redirectUris": [
+        "http://localhost:7890/callback"
+      ],
+      "isPublicClient": true,
+      "testUsername": "test-user",
+      "testPassword": "test-password",
+      "scopeAsScp": true,
+      "roles": [
+        "Orders.Read",
+        "Orders.Write"
+      ]
+    }
+  ]
+}

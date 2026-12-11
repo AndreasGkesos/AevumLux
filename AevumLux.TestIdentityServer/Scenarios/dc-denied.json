@@ -1,0 +1,21 @@
+{
+  "name": "dc-denied",
+  "description": "The person types the code, signs in and presses Cancel on the approval screen. The device's next poll gets access_denied, and the device must stop polling and tell them.",
+  "clients": [
+    {
+      "clientId": "dc-denied",
+      "clientSecret": "",
+      "displayName": "DC - Denied",
+      "allowedScopes": [
+        "api"
+      ],
+      "grantTypes": [
+        "device_code"
+      ],
+      "redirectUris": [],
+      "isPublicClient": true,
+      "testUsername": "test-user",
+      "testPassword": "test-password"
+    }
+  ]
+}

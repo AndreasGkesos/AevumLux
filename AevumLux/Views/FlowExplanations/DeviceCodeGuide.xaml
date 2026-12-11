@@ -86,9 +86,9 @@
         <TextBlock Style="{StaticResource Sub}" Text="authorization_pending" />
         <TextBlock Style="{StaticResource Body}" Text="Not an error: the person hasn't finished. Keep polling." />
         <TextBlock Style="{StaticResource Sub}" Text="expired_token" />
-        <TextBlock Style="{StaticResource Body}" Text="They took too long. Start again with a new code." />
+        <TextBlock Style="{StaticResource Body}" Text="They took too long. Start again with a new code. To see it, pick the scenario DC — Expired in Flow Simulator, open the sign-in window, close it without signing in, and wait 20 seconds." />
         <TextBlock Style="{StaticResource Sub}" Text="access_denied" />
-        <TextBlock Style="{StaticResource Body}" Text="They pressed Refuse." />
+        <TextBlock Style="{StaticResource Body}" Text="They pressed Refuse. Stop polling and tell them. To see it, pick the scenario DC — Denied in Flow Simulator, type the user code, sign in and press Cancel on the approval screen." />
         <TextBlock Style="{StaticResource Sub}" Text="invalid_client or unauthorized_client" />
         <TextBlock Style="{StaticResource Body}" Text="The client ID is wrong or may not use this flow. Google also requires a client secret here." />
         <TextBlock Style="{StaticResource Sub}" Text="The address field is missing" />

@@ -1,0 +1,27 @@
+{
+  "name": "ac-user-declines",
+  "description": "The person presses Cancel on the sign-in page. A correct server sends the browser back to the redirect URI with error=access_denied and the same state, and no code. The app must handle that, not assume a code is always there.",
+  "clients": [
+    {
+      "clientId": "ac-user-declines",
+      "clientSecret": "",
+      "displayName": "AC - User Declines",
+      "allowedScopes": [
+        "openid",
+        "api",
+        "offline_access"
+      ],
+      "grantTypes": [
+        "authorization_code",
+        "refresh_token"
+      ],
+      "redirectUris": [
+        "http://localhost:7890/callback"
+      ],
+      "isPublicClient": true,
+      "testUsername": "test-user",
+      "testPassword": "test-password",
+      "offerDecline": true
+    }
+  ]
+}

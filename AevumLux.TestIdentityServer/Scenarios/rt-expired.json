@@ -1,0 +1,26 @@
+{
+  "name": "rt-expired",
+  "description": "Sign-in works and a refresh token is issued, but it is already expired. Using it fails with invalid_grant, and the right thing for an app to do is send the person to sign in again. Run Authorization Code + PKCE first, then Refresh Token with the token you got.",
+  "clients": [
+    {
+      "clientId": "rt-expired",
+      "clientSecret": "",
+      "displayName": "RT - Expired Refresh Token",
+      "allowedScopes": [
+        "api",
+        "offline_access"
+      ],
+      "grantTypes": [
+        "authorization_code",
+        "refresh_token"
+      ],
+      "redirectUris": [
+        "http://localhost:7890/callback"
+      ],
+      "isPublicClient": true,
+      "testUsername": "test-user",
+      "testPassword": "test-password",
+      "refreshTokenLifetime": "00:00:00"
+    }
+  ]
+}

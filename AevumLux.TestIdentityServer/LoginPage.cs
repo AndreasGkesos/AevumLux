@@ -13,7 +13,7 @@ namespace AevumLux.TestIdentityServer;
 /// </summary>
 internal static class LoginPage
 {
-    public static string Render(string originalQueryString, string testUsername, string testPassword, bool invalidAttempt = false, bool requireUserCode = false)
+    public static string Render(string originalQueryString, string testUsername, string testPassword, bool invalidAttempt = false, bool requireUserCode = false, bool offerDecline = false)
     {
         var errorBanner = invalidAttempt
             ? "<div class=\"error\">Incorrect username, password, or code. Try the test credentials shown below.</div>"
@@ -40,6 +40,10 @@ internal static class LoginPage
             ? """<label for="user_code">User code, shown in Flow Simulator under "Identity provider issues the device and user codes"</label><input type="text" id="user_code" name="user_code" autocomplete="off" style="text-transform: uppercase;" />"""
             : string.Empty;
 
+        var declineButton = offerDecline
+            ? """<button type="submit" name="decline" value="1" class="secondary">Cancel: don't allow</button>"""
+            : string.Empty;
+
         return $$"""
             <!DOCTYPE html>
             <html>
@@ -55,6 +59,8 @@ internal static class LoginPage
                     input { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
                     button { width: 100%; margin-top: 20px; padding: 10px; background: #0067c0; color: white; border: none; border-radius: 4px; font-size: 14px; cursor: pointer; }
                     button:hover { background: #005aa8; }
+                    button.secondary { background: #e6e6e6; color: #222; margin-top: 8px; }
+                    button.secondary:hover { background: #d6d6d6; }
                     .hint { margin-top: 16px; padding: 10px; background: #f0f7ff; border-radius: 4px; font-size: 12px; color: #333; }
                     .error { margin-bottom: 16px; padding: 10px; background: #fde7e9; color: #a4262c; border-radius: 4px; font-size: 13px; }
                 </style>
@@ -72,6 +78,7 @@ internal static class LoginPage
                         <input type="password" id="password" name="password" autocomplete="current-password" />
                         {{userCodeField}}
                         <button type="submit">Sign in</button>
+                        {{declineButton}}
                     </form>
                     <div class="hint">Test credentials for this scenario — see SCENARIOS.md:<br/><strong>{{WebUtility.HtmlEncode(testUsername)}}</strong> / <strong>{{WebUtility.HtmlEncode(testPassword)}}</strong></div>
                 </div>

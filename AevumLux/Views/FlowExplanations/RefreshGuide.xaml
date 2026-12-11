@@ -40,7 +40,7 @@
         <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
         <TextBlock Style="{StaticResource Heading}" Text="2. Test your server with Flow Simulator" />
         <TextBlock Style="{StaticResource Body}" Text="1. Run Authorization Code + PKCE with your own values, as in that guide.&#10;2. In the token response, copy the value of refresh_token.&#10;3. Change the flow to Refresh Token, paste it into Refresh Token, and run." />
-        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="A new access token and a new refresh token, with expires_in about 120.&#10;Wait more than 30 seconds and run again with the same old token: invalid_grant. The server treats reuse as theft, so the newer token from step 3 stops working too." /></StackPanel></Border>
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="A new access token and a new refresh token, with expires_in about 120.&#10;Wait more than 30 seconds and run again with the same old token: invalid_grant. The server treats reuse as theft, so the newer token from your first Refresh Token run stops working too." /></StackPanel></Border>
         <TextBlock Style="{StaticResource Heading}" Text="3. The API" />
         <TextBlock Style="{StaticResource Body}" Text="Nothing changes. One thing that surprises people: ASP.NET accepts a token for 5 minutes after it expires, to allow for clock differences. To see a 401 sooner, add options.TokenValidationParameters.ClockSkew = TimeSpan.Zero; inside AddJwtBearer in Api/Program.cs and restart the API." />
         <TextBlock Style="{StaticResource Heading}" Text="4. Change your app" />
@@ -67,6 +67,7 @@
         <controls:CodeSample Caption="On the wire" Text="POST /connect/token&#10;  grant_type=refresh_token&amp;refresh_token=...&amp;client_id=my-app&#10;&#10;200 { access_token, id_token, refresh_token, expires_in }" />
         <TextBlock Style="{StaticResource Body}" Text="A confidential client also sends its secret. Always store the new refresh token if one comes back. A refresh may ask for fewer scopes than before, never more." />
         <TextBlock Style="{StaticResource Heading}" Text="6. When it fails" />
+        <TextBlock Style="{StaticResource Body}" Text="Start with the terminal where the identity server runs: it logs every request it receives and why it refused one. Then run the same values in Flow Simulator and compare."/>
         <TextBlock Style="{StaticResource Sub}" Text="invalid_grant" />
         <TextBlock Style="{StaticResource Body}" Text="The refresh token expired, was revoked, was already used, or the server restarted. Send the user to sign in again; retrying won't help." />
         <TextBlock Style="{StaticResource Sub}" Text="No refresh_token in the response" />

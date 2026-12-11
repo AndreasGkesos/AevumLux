@@ -64,7 +64,7 @@
         <controls:CodeSample Caption="In a terminal (PowerShell)" Text="curl.exe -i http://localhost:5100/orders&#13;&#10;curl.exe -i http://localhost:5100/orders -H &quot;Authorization: Bearer PASTE-IT-HERE&quot;" />
         <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="The first answers 401, the second 200." /></StackPanel></Border>
         <TextBlock Style="{StaticResource Heading}" Text="4. Build your app" />
-        <TextBlock Style="{StaticResource Body}" Text="Pick one. A server web app keeps tokens on the server, which is safer. A single-page app has no server of its own, so the browser holds them; for sensitive data, current guidance prefers putting a small backend in front instead." />
+        <TextBlock Style="{StaticResource Body}" Text="This guide has no code for a desktop or mobile app. It uses the same flow with a public client: no secret, a redirect to a loopback address or a custom scheme that you register on the server, and the system browser (not an embedded one). Use a library such as MSAL or AppAuth. Never put a client secret in a program you give to users.&#10;Pick one below. A server web app keeps tokens on the server, which is safer. A single-page app has no server of its own, so the browser holds them; for sensitive data, current guidance prefers putting a small backend in front instead." />
         <SelectorBar x:Name="AppType" SelectionChanged="AppType_SelectionChanged">
             <SelectorBarItem Text="Server web app (C#, ASP.NET Core)" IsSelected="True" />
             <SelectorBarItem Text="Single-page app (TypeScript)" />

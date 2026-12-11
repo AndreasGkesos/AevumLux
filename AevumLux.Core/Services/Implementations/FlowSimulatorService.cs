@@ -609,7 +609,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
         step.Status = FlowStepStatus.Success;
         step.Response = new HttpResponseDetail { StatusCode = 200, Body = "(HTML page from the provider — not an OAuth response, so there are no fields to break down)" };
-        step.ResponseExplanation = UnreportedStatusNote + " The provider showed a page of its own for the user to sign in on. AevumLux does not build or control it, and OAuth does not define how it works.";
+        step.ResponseExplanation = UnreportedStatusNote + " The provider showed a page of its own. Usually that is its sign-in page. Some providers show their own error here instead of redirecting back: if the window shows an error, that is the provider's reason, so check the redirect URI and client ID first. AevumLux does not build or control this page, and OAuth does not define how it works.";
     }
 
     private static void CompleteCredentialStep(FlowStep step, bool pageWasShown)

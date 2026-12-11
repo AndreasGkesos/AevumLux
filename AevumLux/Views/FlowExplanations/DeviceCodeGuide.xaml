@@ -79,6 +79,7 @@
         <controls:CodeSample Caption="On the wire: the device polls" Text="POST /connect/token&#10;  grant_type=urn:ietf:params:oauth:grant-type:device_code&amp;device_code=...&amp;client_id=my-device&#10;&#10;400 { error: authorization_pending }     until the person approves&#10;200 { access_token, id_token, refresh_token }" />
         <TextBlock Style="{StaticResource Body}" Text="device_code is the device's secret and is never shown. user_code is the short one the person types. Wait the interval the server gives, 5 seconds if it gives none, and add 5 after slow_down." />
         <TextBlock Style="{StaticResource Heading}" Text="6. When it fails" />
+        <TextBlock Style="{StaticResource Body}" Text="Start with the terminal where the identity server runs: it logs every request it receives and why it refused one. Then run the same values in Flow Simulator and compare."/>
         <TextBlock Style="{StaticResource Sub}" Text="authorization_pending" />
         <TextBlock Style="{StaticResource Body}" Text="Not an error: the person hasn't finished. Keep polling." />
         <TextBlock Style="{StaticResource Sub}" Text="expired_token" />

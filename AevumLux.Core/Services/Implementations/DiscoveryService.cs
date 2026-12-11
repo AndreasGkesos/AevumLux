@@ -33,7 +33,16 @@ public sealed class DiscoveryService : IDiscoveryService
         var discoveryUrl = BuildDiscoveryUrl(issuerUrl);
         _logger.LogInformation("Fetching discovery document from {Url}", discoveryUrl);
 
-        var response = await _httpClient.GetAsync(discoveryUrl, cancellationToken);
+        HttpResponseMessage response;
+        try
+        {
+            response = await _httpClient.GetAsync(discoveryUrl, cancellationToken);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is null && IsLocal(discoveryUrl))
+        {
+            throw new HttpRequestException($"{ex.Message} Is your identity server running? Start it in its terminal with dotnet run.", ex);
+        }
+
         if (!response.IsSuccessStatusCode)
             throw NoDocument(discoveryUrl, $"HTTP {(int)response.StatusCode}", response.StatusCode);
 
@@ -58,6 +67,9 @@ public sealed class DiscoveryService : IDiscoveryService
         _logger.LogInformation("Discovery document fetched successfully for issuer {Issuer}", document.Issuer);
         return document;
     }
+
+    private static bool IsLocal(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsLoopback;
 
     private static HttpRequestException NoDocument(string url, string reason, System.Net.HttpStatusCode status) => new(
         $"No discovery document at {url} ({reason}). Check the Issuer URL. It often has a path: " +

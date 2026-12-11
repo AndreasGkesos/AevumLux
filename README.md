@@ -48,7 +48,6 @@ Session History is a debugging scratchpad: for each action it keeps **what you t
 Known issues, most important first:
 
 - **No guidance for your API.** The steps cover getting a token, not what your API must check before trusting it: signature, issuer, audience and scopes, and never accepting an ID token.
-- **Opaque and encrypted tokens aren't explained.** Pasting one, as Google and Auth0 can return, gives an error about "three segments" or decryption.
 - **The test server returns `name` and `email` without the `profile` or `email` scopes.** A real provider wouldn't, so don't rely on it there.
 - **Introspection guidance is incomplete.** An `active` token still needs its audience and scope checked.
 - **No summary of the steps.** The "In your app" notes are spread over the step cards, with no single copy that uses your values.

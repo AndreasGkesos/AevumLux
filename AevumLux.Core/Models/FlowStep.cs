@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AevumLux.Core.Models;
 
 /// <summary>Represents a single step in an OIDC flow simulation timeline.</summary>
@@ -39,6 +41,9 @@ public sealed class FlowStep
     /// <summary>Gets or sets the error detail if this step failed.</summary>
     public FlowError? Error { get; set; }
 
+    /// <summary>The error of a step with no response card to show it on.</summary>
+    public FlowError? ClientError => Response is null ? Error : null;
+
     /// <summary>
     /// When set, this step demonstrates a real but discouraged/deprecated pattern (Implicit,
     /// ROPC). Explains where the anti-pattern manifests in this exact step, what the concrete
@@ -69,7 +74,7 @@ public sealed class FlowStep
 
             return Status switch
             {
-                FlowStepStatus.Failed => "Failed: " + Error?.PlainEnglishExplanation,
+                FlowStepStatus.Failed => null, // ClientError shows it.
                 FlowStepStatus.Skipped => $"Not seen. {ResponseExplanation}".TrimEnd(),
                 _ => $"Done inside AevumLux, nothing sent over the network. {ResponseExplanation}".TrimEnd(),
             };
@@ -161,4 +166,8 @@ public sealed class FlowError
     public string PlainEnglishExplanation { get; set; } = string.Empty;
     public List<string> LikelyCauses { get; set; } = [];
     public string ActionableFix { get; set; } = string.Empty;
+
+    /// <summary><see cref="LikelyCauses"/> as a list to display, or null when there are none.</summary>
+    [JsonIgnore]
+    public string? LikelyCausesText => LikelyCauses.Count == 0 ? null : string.Join("\n", LikelyCauses.Select(c => "• " + c));
 }

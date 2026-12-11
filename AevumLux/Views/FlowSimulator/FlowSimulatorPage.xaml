@@ -6,6 +6,22 @@
     xmlns:vm="using:AevumLux.ViewModels"
     xmlns:models="using:AevumLux.Core.Models">
 
+    <Page.Resources>
+        <DataTemplate x:Key="FlowErrorTemplate" x:DataType="models:FlowError">
+            <StackPanel Spacing="6">
+                <TextBlock Text="{x:Bind PlainEnglishExplanation}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                <StackPanel Spacing="2" Visibility="{x:Bind LikelyCausesText, Converter={StaticResource NullToVisibilityConverter}}">
+                    <TextBlock Text="Likely causes" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                    <TextBlock Text="{x:Bind LikelyCausesText}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                </StackPanel>
+                <StackPanel Spacing="2">
+                    <TextBlock Text="What to do" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                    <TextBlock Text="{x:Bind ActionableFix}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
     <Grid RowSpacing="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -129,7 +145,7 @@
                                 Padding="10"
                                 Visibility="{x:Bind ViewModel.ShowScenarioSecretNote, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <TextBlock
-                                    Text="This test scenario needs a client secret. It's listed in Scenarios.md, installed next to AevumLux.exe."
+                                    Text="This test scenario needs a client secret. It's listed in SCENARIOS.md: installed as Scenarios.md next to AevumLux.exe, and in the AevumLux.TestIdentityServer folder of the source."
                                     Style="{StaticResource CaptionTextBlockStyle}"
                                     TextWrapping="Wrap" />
                             </Border>
@@ -138,6 +154,11 @@
                                 Content="Send the client secret in an Authorization header (some providers require this)"
                                 IsChecked="{x:Bind ViewModel.SecretInHeader, Mode=TwoWay}"
                                 Visibility="{x:Bind ViewModel.ShowSecretOptions, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                            <CheckBox
+                                Content="Send the Scope box with the refresh, to ask for fewer scopes"
+                                IsChecked="{x:Bind ViewModel.SendScopeOnRefresh, Mode=TwoWay}"
+                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, ConverterParameter=RefreshToken, Converter={StaticResource FlowTypeToVisibilityConverter}}" />
 
                             <TextBox
                                 Header="Refresh Token"
@@ -402,6 +423,13 @@
                                             TextWrapping="Wrap"
                                             Visibility="{x:Bind LocalNote, Converter={StaticResource NullToVisibilityConverter}}" />
 
+                                        <ContentControl
+                                            Content="{x:Bind ClientError}"
+                                            ContentTemplate="{StaticResource FlowErrorTemplate}"
+                                            HorizontalContentAlignment="Stretch"
+                                            IsTabStop="False"
+                                            Visibility="{x:Bind ClientError, Converter={StaticResource NullToVisibilityConverter}}" />
+
                                         <StackPanel Spacing="8" Visibility="{x:Bind Request, Converter={StaticResource NullToVisibilityConverter}}">
                                             <TextBlock Text="URL" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.5" Margin="0,4,0,0" />
                                             <Border
@@ -569,11 +597,11 @@
                                             </Border>
                                         </StackPanel>
 
-                                        <TextBlock
-                                            Text="{x:Bind Error.PlainEnglishExplanation}"
-                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                            TextWrapping="Wrap"
+                                        <ContentControl
+                                            Content="{x:Bind Error}"
+                                            ContentTemplate="{StaticResource FlowErrorTemplate}"
+                                            HorizontalContentAlignment="Stretch"
+                                            IsTabStop="False"
                                             Visibility="{x:Bind Error, Converter={StaticResource NullToVisibilityConverter}}" />
 
                                         <TextBlock Text="Raw Response" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.5" Margin="0,4,0,0" />

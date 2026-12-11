@@ -69,6 +69,7 @@ public sealed partial class TokenActionsViewModel : ObservableObject
         // A secret belongs to one client.
         ClientSecret = string.Empty;
         if (!string.IsNullOrWhiteSpace(value.ClientId)) ClientId = value.ClientId;
+        SecretInHeader = value.SecretInHeader;
     }
 
     private async Task LoadProvidersAsync()

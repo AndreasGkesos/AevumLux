@@ -15,7 +15,7 @@ public static class ErrorPageText
 
         if (text.StartsWith('<'))
         {
-            text = Regex.Replace(text, @"<(script|style|svg)\b.*?</\1>|<!--.*?-->", " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            text = Regex.Replace(text, @"<(script|style|svg)\b[^>]*(?<!/)>.*?</\1>|<!--.*?-->", " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
             text = Regex.Replace(text, @"</(p|div|h\d|li|tr|title)>|<br\s*/?>", "\n", RegexOptions.IgnoreCase);
             text = WebUtility.HtmlDecode(Regex.Replace(text, "<[^>]*>", " "));
             text = string.Join('\n', text.Split('\n')

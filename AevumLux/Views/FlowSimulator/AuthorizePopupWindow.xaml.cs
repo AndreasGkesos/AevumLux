@@ -132,7 +132,7 @@ public sealed partial class AuthorizePopupWindow : Window
         var checkedFirstResponse = false;
         var dispatcherQueue = DispatcherQueue.GetForCurrentThread()
             ?? throw new InvalidOperationException("No DispatcherQueue for the current thread — AuthorizePopupWindow must be constructed on a UI thread.");
-        Browser.CoreWebView2.WebResourceResponseReceived += (_, args) =>
+        Browser.CoreWebView2.WebResourceResponseReceived += (sender, args) =>
         {
             // Prefix match, not exact equality — WebView2 can report the request URL with
             // different query-parameter encoding/ordering than authorizeUrl.ToString() even
@@ -151,7 +151,7 @@ public sealed partial class AuthorizePopupWindow : Window
             if (args.Response.StatusCode < 400)
                 return;
 
-            ReportRejectionAsync(args.Response, dispatcherQueue);
+            _ = ReportRejectionAsync(args.Response, dispatcherQueue);
         };
 
         // A redirect to the redirect URI is cancelled above, so it never counts as a loaded page.

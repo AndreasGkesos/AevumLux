@@ -246,6 +246,10 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     [ObservableProperty]
     private bool _secretInHeader;
 
+    /// <summary>Off by default: the Scope box usually still holds what the sign-in asked for.</summary>
+    [ObservableProperty]
+    private bool _sendScopeOnRefresh;
+
     /// <summary>Provider-specific parameters for the sign-in or device request.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ExtraTabTitle))]
@@ -316,7 +320,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
                 IssuerUrl = IssuerUrl.Trim(),
                 ClientId = ClientId.Trim(),
                 RedirectUri = RedirectUri.Trim(),
-                Scopes = Scope.Trim(),
+                Scopes = flow == SimulatedFlowType.RefreshToken && !SendScopeOnRefresh ? string.Empty : Scope.Trim(),
                 SecretInHeader = SecretInHeader,
                 SignInParameters = ShowSignInParameters ? SignInParameters : null,
                 TokenParameters = ShowTokenParameters ? TokenParameters : null,
@@ -385,6 +389,11 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         {
             ErrorMessage = "Cancelled.";
         }
+        // Discovery failed, before there is any step to show it on.
+        catch (HttpRequestException ex) when (Steps.Count == 0)
+        {
+            ErrorMessage = ex.Message;
+        }
         catch (FormatException ex) when (Steps.Count == 0)
         {
             ErrorMessage = ex.Message;
@@ -418,7 +427,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
             issuerUrl = IssuerUrl.Trim(),
             clientId = ClientId.Trim(),
             redirectUri = usesRedirect ? RedirectUri.Trim() : null,
-            scope = Scope.Trim(),
+            scope = SelectedFlow is SimulatedFlowType.RefreshToken && !SendScopeOnRefresh ? null : Scope.Trim(),
             clientSecret = usesSecret ? ClientSecret.Trim() : null,
             secretInHeader = usesSecret && SecretInHeader,
             signInParameters = ShowSignInParameters && !string.IsNullOrWhiteSpace(SignInParameters) ? SignInParameters : null,

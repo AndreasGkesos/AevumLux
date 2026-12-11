@@ -173,6 +173,10 @@
                         Text="{x:Bind ViewModel.EditorScopes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         PlaceholderText="openid profile email" />
 
+                    <CheckBox
+                        Content="Send the client secret in an Authorization header"
+                        IsChecked="{x:Bind ViewModel.EditorSecretInHeader, Mode=TwoWay}" />
+
                     <TextBox
                         Header="Extra parameters for /authorize or device authorization (optional)"
                         Text="{x:Bind ViewModel.EditorSignInParameters, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

@@ -35,6 +35,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         ["client_id"] = "Identifies which registered application is making this request. Comes from the Client ID field above (or the selected scenario provider).",
         ["redirect_uri"] = "Where the server should send the browser back to after the user signs in. Must exactly match what's registered on the server, or the request is rejected before any login page is shown.",
         ["scope"] = "Space-delimited list of permissions being requested. \"offline_access\" asks for a refresh token. The server decides whether to give one, and some also require prompt=consent. Google is different: it rejects offline_access and wants access_type=offline instead, sent from the Extra parameters tab.",
+        ["scope_refresh"] = "Optional on a refresh: ask for fewer scopes than the sign-in granted, never more. Without it you get the same scopes again.",
         ["scope_granted"] = "The scopes actually granted — may be narrower than what was requested if the server or user restricted it.",
         ["nonce"] = "A random value for this login. The server copies it into the ID token, and AevumLux checks it matches, so an ID token from another login can't be replayed here. Only sent when the scope includes openid.",
         ["claim_azp"] = "Authorized party: the application the ID token was issued to. If present, it must be your client_id.",
@@ -122,7 +123,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client calls the authorize endpoint",
-            InYourApp = "Your step 1. Start the login.\nBefore you start: register the app at your provider as a SPA, web or native app (Microsoft Entra needs the SPA platform for CORS).\nYou need: authorization_endpoint (from discovery), client_id, a redirect_uri registered at your provider, and scope: openid to learn who signed in, your API's scope (Auth0 also needs an audience parameter) and offline_access for a refresh token (some providers also need prompt=consent; Google instead wants the parameter access_type=offline and no offline_access scope).\nDo: create a random code_verifier (43 to 128 characters), state and, for openid, nonce. Save them. Send the whole browser to the endpoint with client_id, redirect_uri, scope, state, nonce (for openid), response_type=code, code_challenge=BASE64URL(SHA256(code_verifier)) without padding, and code_challenge_method=S256. A maintained library does all of this.\n• SPA: save in sessionStorage, then window.location.assign(url). Library: oidc-client-ts.\n• Server web app: save in the session or an encrypted cookie, then redirect. ASP.NET: AddCookie plus AddOpenIdConnect with ResponseType = \"code\", and SaveTokens = true if you call APIs. Register https://your-app/signin-oidc, its default redirect path.\n• Desktop or mobile: open the system browser, never an embedded one. Libraries: AppAuth, MSAL, Duende OidcClient.",
+            InYourApp = "Your step 1. Start the login.\nBefore you start: register the app at your provider as a SPA, web or native app. (At Microsoft Entra a browser app needs the SPA platform. To try the flow in AevumLux, register the redirect URI as desktop or web instead, because Entra redeems SPA codes only from a browser.)\nYou need: authorization_endpoint (from discovery), client_id, a redirect_uri registered at your provider, and scope: openid to learn who signed in, your API's scope (Auth0 also needs an audience parameter) and offline_access for a refresh token (some providers also need prompt=consent; Google instead wants the parameter access_type=offline and no offline_access scope).\nDo: create a random code_verifier (43 to 128 characters), state and, for openid, nonce. Save them. Send the whole browser to the endpoint with client_id, redirect_uri, scope, state, nonce (for openid), response_type=code, code_challenge=BASE64URL(SHA256(code_verifier)) without padding, and code_challenge_method=S256. A maintained library does all of this.\n• SPA: save in sessionStorage, then window.location.assign(url). Library: oidc-client-ts.\n• Server web app: save in the session or an encrypted cookie, then redirect. ASP.NET: AddCookie plus AddOpenIdConnect with ResponseType = \"code\", and SaveTokens = true if you call APIs. Register https://your-app/signin-oidc, its default redirect path.\n• Desktop or mobile: open the system browser, never an embedded one. Libraries: AppAuth, MSAL, Duende OidcClient.",
             Explanation = "AevumLux builds the authorization URL and opens it in a browser popup. A PKCE code_challenge is sent now; only AevumLux holds the matching code_verifier, so a stolen authorization code alone can't be exchanged for a token.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -193,8 +194,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "authorize_request_rejected",
                 RawResponse = rejection.ResponseBody,
                 PlainEnglishExplanation = $"The server rejected the authorize request outright (HTTP {rejection.StatusCode}), before showing any login page. Your app would get no redirect back." + (rejection.ResponseBody.Length > 0 ? " The provider's reason is in the response below." : string.Empty),
-                LikelyCauses = ["redirect_uri doesn't exactly match what's registered for this client on the server", "Client not permitted to use this grant type", "Requested scope not allowed for this client"],
-                ActionableFix = "Check the provider's client registration on the server against the values used here — most commonly a redirect_uri mismatch.",
+                LikelyCauses = ["The redirect URI isn't registered for this client, or differs by a character (scheme, port, path or trailing slash)", "The client ID is wrong, or belongs to another tenant or environment", "The client isn't allowed this flow or one of the scopes"],
+                ActionableFix = "Read the provider's reason in the response, then compare the client ID, redirect URI and scope with the app registration at your provider.",
             };
             yield return authorizeRequestStep;
             yield break;
@@ -266,8 +267,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "redirect_capture_failed",
                 RawResponse = redirectException?.Message ?? string.Empty,
                 PlainEnglishExplanation = "The browser popup was closed, timed out, or never reached the redirect URI.",
-                LikelyCauses = ["The user closed the popup before finishing", "The redirect URI is misconfigured on the server", "Network issue reaching the authorization endpoint"],
-                ActionableFix = "Try again, and check that the redirect URI registered on the server matches this provider's Redirect URI exactly.",
+                LikelyCauses = ["The window was closed before sign-in finished", "The provider showed an error page instead of redirecting back", "The provider redirected to an address other than the Redirect URI entered here"],
+                ActionableFix = "Run it again and read what the sign-in window says. Check that the Redirect URI here is the one registered at your provider.",
             };
             yield return credentialSubmitStep;
             yield break;
@@ -314,8 +315,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "state_mismatch",
                 RawResponse = redirectResult.Query,
                 PlainEnglishExplanation = "The 'state' value returned by the server doesn't match the one AevumLux sent — a sign the redirect may not be trustworthy (e.g. a cross-site request forgery attempt).",
-                LikelyCauses = ["The redirect came from a stale or replayed URL"],
-                ActionableFix = "Restart the flow.",
+                LikelyCauses = ["The redirect belongs to an earlier or different login", "The provider doesn't return state unchanged"],
+                ActionableFix = "Don't use the code or token. Run the flow again.",
             };
             yield return authRedirectStep;
             yield break;
@@ -343,13 +344,14 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             authRedirectStep.Status = FlowStepStatus.Failed;
             authRedirectStep.CompletedAt = DateTime.UtcNow;
+            var (causes, fix) = ErrorGuidance.For(error);
             authRedirectStep.Error = new FlowError
             {
                 ErrorCode = error,
                 RawResponse = redirectResult.Query,
                 PlainEnglishExplanation = $"The authorization server returned an error instead of a code: {queryParams["error_description"] ?? error}",
-                LikelyCauses = ["Redirect URI mismatch", "Client not permitted to use this grant type", "Requested scope not allowed for this client"],
-                ActionableFix = "Check the provider's client registration on the server against the values used here.",
+                LikelyCauses = causes,
+                ActionableFix = fix,
             };
             yield return authRedirectStep;
             yield break;
@@ -364,8 +366,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "missing_code",
                 RawResponse = redirectResult.Query,
                 PlainEnglishExplanation = "The redirect completed without an authorization code or an error.",
-                LikelyCauses = ["Unexpected server response"],
-                ActionableFix = "Check the server logs for the test IdentityServer.",
+                LikelyCauses = ["The provider returned its answer somewhere else, such as after '#' or in a form POST"],
+                ActionableFix = "Compare the redirect above with your provider's documentation, and check that the code response type is enabled for this client.",
             };
             yield return authRedirectStep;
             yield break;
@@ -450,7 +452,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Identity provider validates and issues tokens",
-            InYourApp = "You get: access_token, and depending on scope id_token and refresh_token.\nDo: send the access token to your API as 'Authorization: Bearer <token>'. Don't build app logic on its contents: it is meant for the API.\n• SPA: keep tokens in memory or let a backend hold them. oidc-client-ts uses sessionStorage unless you set userStore to a WebStorageStateStore over InMemoryWebStorage (a page reload then signs in again).\n• Server web app: keep them on the server and give the browser only your own session cookie. ASP.NET's SaveTokens puts them in that encrypted cookie; set a SessionStore to keep them on the server.\n• Desktop or mobile: keep the refresh token in the operating system's secure storage.",
+            InYourApp = tokenStatus != FlowStepStatus.Success ? null : "You get: access_token, and depending on scope id_token and refresh_token.\nDo: send the access token to your API as 'Authorization: Bearer <token>'. Don't build app logic on its contents: it is meant for the API.\n• SPA: keep tokens in memory or let a backend hold them. oidc-client-ts uses sessionStorage unless you set userStore to a WebStorageStateStore over InMemoryWebStorage (a page reload then signs in again).\n• Server web app: keep them on the server and give the browser only your own session cookie. ASP.NET's SaveTokens puts them in that encrypted cookie; set a SessionStore to keep them on the server.\n• Desktop or mobile: keep the refresh token in the operating system's secure storage.",
             Explanation = "The server recomputes the code_challenge from the code_verifier AevumLux just sent and checks it matches what step 1 sent originally — proving this exchange is coming from the same client/session that started the flow. If it matches, it issues an access token (and a refresh token, if offline_access was requested and the server allows it).",
             Status = tokenStatus,
             StartedAt = tokenCompletedAt ?? DateTime.UtcNow,
@@ -560,7 +562,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "invalid_id_token",
                 RawResponse = response.Body ?? string.Empty,
                 PlainEnglishExplanation = "The ID token must be rejected. " + string.Join(" ", problems),
-                LikelyCauses = ["Wrong client ID or issuer", "The provider's keys don't match the one that signed the token"],
+                LikelyCauses = ["The issuer or client ID entered here doesn't match the token", "The token was signed with a key that isn't in the provider's JWKS", "The token has expired, or this PC's clock is wrong"],
                 ActionableFix = "Don't treat the user as signed in. Compare the claims with the provider's settings.",
             };
         }
@@ -739,7 +741,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = 2,
             Title = "Identity provider validates and issues tokens",
-            InYourApp = "Your step 2. Use the token.\nYou get: access_token and expires_in. Normally no refresh_token and no id_token.\nDo: send it to the API as 'Authorization: Bearer <token>'. Cache it and reuse it until shortly before it expires, then repeat your step 1.",
+            InYourApp = status != FlowStepStatus.Success ? null : "Your step 2. Use the token.\nYou get: access_token and expires_in. Normally no refresh_token and no id_token.\nDo: send it to the API as 'Authorization: Bearer <token>'. Cache it and reuse it until shortly before it expires, then repeat your step 1.",
             Explanation = "The server checks the client_id/client_secret pair against what's registered. If they match, it issues an access token directly — there's no separate authorization step, because there's no user to authorize anything on behalf of.",
             Status = status,
             StartedAt = completedAt ?? DateTime.UtcNow,
@@ -895,9 +897,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             {
                 ErrorCode = "connection_failed",
                 RawResponse = ex.Message,
-                PlainEnglishExplanation = "Could not reach the device authorization endpoint.",
-                LikelyCauses = ["The test IdentityServer isn't running", "The endpoint URL is wrong"],
-                ActionableFix = "Check the URL and that the server is running.",
+                PlainEnglishExplanation = $"Could not reach the device authorization endpoint: {ex.Message}",
+                LikelyCauses = ["The provider isn't running, or this PC can't reach it", "The address in the discovery document is wrong", "The server's TLS certificate isn't trusted by this PC"],
+                ActionableFix = "Check the Issuer URL and your network. For the bundled test IdP, check that it is running.",
             };
         }
 
@@ -910,7 +912,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Identity provider issues the device and user codes",
-            InYourApp = "You get: device_code, user_code, verification_uri, expires_in and sometimes interval.\nDo: keep device_code to yourself.",
+            InYourApp = deviceStatus != FlowStepStatus.Success ? null : "You get: device_code, user_code, verification_uri, expires_in and sometimes interval.\nDo: keep device_code to yourself.",
             Explanation = deviceStatus == FlowStepStatus.Success
                 ? $"The server returns a device_code (kept secret, used by AevumLux to poll) and a user_code (shown to the person, who enters it at {verificationUri})."
                 : "The device authorization request failed.",
@@ -931,7 +933,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             StepNumber = ++step,
             Title = "Client opens the verification page for the user",
             InYourApp = "Your step 2. Tell the person where to go.\nDo: show verification_uri (Google calls it verification_url) and user_code, in the terminal or on the screen. If the provider returns verification_uri_complete, you can show it as a QR code. The login page itself is the provider's: nothing to build.",
-            Explanation = $"In a real flow, the person would visit the verification URL on a genuinely separate device with a browser (their phone, a nearby PC) — the device asking for approval (a TV, a CLI) typically has no keyboard to type a code into. This simulation doesn't involve a second physical device: AevumLux is standing in for both, and opens the verification page itself in a popup right now. Sign in there with this scenario's test credentials, and when it asks for a code, type in this one: {userCode}",
+            Explanation = $"In a real flow, the person would visit the verification URL on a genuinely separate device with a browser (their phone, a nearby PC) — the device asking for approval (a TV, a CLI) typically has no keyboard to type a code into. This simulation doesn't involve a second physical device: AevumLux is standing in for both, and opens the verification page itself in a popup right now. Sign in there (a test scenario shows its test credentials on the page), and when it asks for a code, type in this one: {userCode}. With the test IdP the window then closes by itself. With another provider, close it once you have approved: polling starts when it closes.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
             Request = new HttpRequestDetail { Method = "GET", Url = verificationUri ?? string.Empty },
@@ -1111,8 +1113,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "polling_timeout",
                 RawResponse = string.Empty,
                 PlainEnglishExplanation = $"Gave up after {attempts} polls without approval. A real client would keep polling until the code expires, {codeLifetime.TotalMinutes:0} minutes after it was issued.",
-                LikelyCauses = ["The verification step never completed"],
-                ActionableFix = "Try running the flow again.",
+                LikelyCauses = ["The sign-in wasn't finished in the verification window", "A different user code was typed"],
+                ActionableFix = "Run the flow again and approve it, then close the window if it is still open.",
             },
         };
         yield return timeoutStep;
@@ -1162,6 +1164,11 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         if (!string.IsNullOrWhiteSpace(rawClientSecret))
             parameters.Add(Explain("client_secret", rawClientSecret));
+        if (!string.IsNullOrWhiteSpace(provider.Scopes))
+        {
+            formValues["scope"] = provider.Scopes;
+            parameters.Add(Explain("scope_refresh", provider.Scopes, "scope"));
+        }
 
         await ExecuteTokenRequestAsync(requestStep, discovery.TokenEndpoint!, provider, formValues, cancellationToken, parameters);
         var response = requestStep.Response;
@@ -1179,7 +1186,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = 2,
             Title = "Identity provider validates and issues new tokens",
-            InYourApp = "Your step 2. Replace what you stored.\nDo: save the new access_token, and the new refresh_token if one is returned, over the old ones. On invalid_grant, send the user to sign in again.",
+            InYourApp = status != FlowStepStatus.Success ? null : "Your step 2. Replace what you stored.\nDo: save the new access_token, and the new refresh_token if one is returned, over the old ones. On invalid_grant, send the user to sign in again.",
             Explanation = "The server checks that the refresh token is still valid and hasn't already been used (refresh tokens are typically single-use — using one invalidates it, and the response includes a new one to use next time). If valid, it issues a fresh access token.",
             Status = status,
             StartedAt = completedAt ?? DateTime.UtcNow,
@@ -1270,8 +1277,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "authorize_request_rejected",
                 RawResponse = rejection.ResponseBody,
                 PlainEnglishExplanation = $"The server rejected the authorize request outright (HTTP {rejection.StatusCode}), before showing any login page. Your app would get no redirect back." + (rejection.ResponseBody.Length > 0 ? " The provider's reason is in the response below." : string.Empty),
-                LikelyCauses = ["redirect_uri doesn't exactly match what's registered for this client on the server", "Client not permitted to use this grant type", "Requested scope not allowed for this client"],
-                ActionableFix = "Check the provider's client registration on the server against the values used here — most commonly a redirect_uri mismatch.",
+                LikelyCauses = ["The redirect URI isn't registered for this client, or differs by a character (scheme, port, path or trailing slash)", "The client ID is wrong, or belongs to another tenant or environment", "The client isn't allowed this flow or one of the scopes"],
+                ActionableFix = "Read the provider's reason in the response, then compare the client ID, redirect URI and scope with the app registration at your provider.",
             };
             yield return authorizeRequestStep;
             yield break;
@@ -1343,8 +1350,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "redirect_capture_failed",
                 RawResponse = redirectException?.Message ?? string.Empty,
                 PlainEnglishExplanation = "The browser popup was closed, timed out, or never reached the redirect URI.",
-                LikelyCauses = ["The user closed the popup before finishing", "The redirect URI is misconfigured on the server"],
-                ActionableFix = "Try again, and check that the redirect URI registered on the server matches this provider's Redirect URI exactly.",
+                LikelyCauses = ["The window was closed before sign-in finished", "The provider showed an error page instead of redirecting back", "The provider redirected to an address other than the Redirect URI entered here"],
+                ActionableFix = "Run it again and read what the sign-in window says. Check that the Redirect URI here is the one registered at your provider.",
             };
             yield return credentialSubmitStep;
             yield break;
@@ -1409,8 +1416,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "state_mismatch",
                 RawResponse = redirectResult.Fragment,
                 PlainEnglishExplanation = "The 'state' value returned does not match what AevumLux sent.",
-                LikelyCauses = ["Unexpected server response"],
-                ActionableFix = "Check the server logs for the test IdentityServer.",
+                LikelyCauses = ["The redirect belongs to an earlier or different login", "The provider doesn't return state unchanged"],
+                ActionableFix = "Don't use the code or token. Run the flow again.",
             };
             yield return authRedirectStep;
             yield break;
@@ -1438,13 +1445,14 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             authRedirectStep.Status = FlowStepStatus.Failed;
             authRedirectStep.CompletedAt = DateTime.UtcNow;
+            var (causes, fix) = ErrorGuidance.For(error);
             authRedirectStep.Error = new FlowError
             {
                 ErrorCode = error,
                 RawResponse = redirectResult.Fragment,
                 PlainEnglishExplanation = $"The authorization server returned an error: {fragmentParams["error_description"] ?? error}",
-                LikelyCauses = ["Redirect URI mismatch", "Client not permitted to use this grant type"],
-                ActionableFix = "Check the provider's client registration on the server against the values used here.",
+                LikelyCauses = causes,
+                ActionableFix = fix,
             };
             yield return authRedirectStep;
             yield break;
@@ -1459,8 +1467,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "missing_token",
                 RawResponse = redirectResult.Fragment,
                 PlainEnglishExplanation = "The redirect completed without an access token or an error.",
-                LikelyCauses = ["Unexpected server response"],
-                ActionableFix = "Check the server logs for the test IdentityServer.",
+                LikelyCauses = ["The Implicit flow isn't enabled for this client", "The provider returned its answer somewhere else, such as in the query string"],
+                ActionableFix = "Check the client's settings at your provider. Prefer Authorization Code + PKCE.",
             };
             yield return authRedirectStep;
             yield break;
@@ -1685,7 +1693,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             else
             {
                 step.Status = FlowStepStatus.Failed;
-                step.Error = ParseOAuthError(rawBody);
+                step.Error = ParseOAuthError(rawBody, formValues.GetValueOrDefault("grant_type"));
             }
         }
         catch (HttpRequestException ex)
@@ -1696,9 +1704,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             {
                 ErrorCode = "connection_failed",
                 RawResponse = ex.Message,
-                PlainEnglishExplanation = "Could not reach the token endpoint.",
-                LikelyCauses = ["The test IdentityServer isn't running", "The token endpoint URL is wrong"],
-                ActionableFix = "Check the URL and that the server is running.",
+                PlainEnglishExplanation = $"Could not reach the token endpoint: {ex.Message}",
+                LikelyCauses = ["The provider isn't running, or this PC can't reach it", "The address in the discovery document is wrong", "The server's TLS certificate isn't trusted by this PC"],
+                ActionableFix = "Check the Issuer URL and your network. For the bundled test IdP, check that it is running.",
             };
         }
     }
@@ -1715,7 +1723,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         ActionableFix = "Compare the response body below with the provider's documentation.",
     };
 
-    private static FlowError ParseOAuthError(string rawBody)
+    private static FlowError ParseOAuthError(string rawBody, string? grantType = null)
     {
         try
         {
@@ -1736,21 +1744,14 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 };
             }
 
+            var (causes, fix) = ErrorGuidance.For(errorCode, grantType);
             return new FlowError
             {
                 ErrorCode = errorCode,
                 RawResponse = rawBody,
                 PlainEnglishExplanation = string.IsNullOrEmpty(description) ? $"The server rejected the request: {errorCode}" : description,
-                LikelyCauses = errorCode switch
-                {
-                    "invalid_client" => ["Wrong client ID or secret", "Client authentication missing or sent the wrong way"],
-                    "unauthorized_client" => ["This client isn't permitted to use this grant type"],
-                    "invalid_grant" => ["Authorization code or refresh token already used, expired, or invalid", "PKCE code_verifier doesn't match the original code_challenge"],
-                    "invalid_scope" => ["Requested scope isn't allowed for this client"],
-                    "unsupported_grant_type" => ["The server doesn't support this grant type at all"],
-                    _ => ["See error_description for detail"],
-                },
-                ActionableFix = "Check the provider's client registration on the server against the values used here.",
+                LikelyCauses = causes,
+                ActionableFix = fix,
             };
         }
         catch (JsonException)
@@ -1760,8 +1761,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 ErrorCode = "unparseable_error",
                 RawResponse = rawBody,
                 PlainEnglishExplanation = "The server returned an error response that wasn't valid JSON.",
-                LikelyCauses = [],
-                ActionableFix = "Check the raw response body.",
+                LikelyCauses = ["The URL isn't the provider's OAuth endpoint", "A proxy or gateway answered with a page of its own"],
+                ActionableFix = "Check the status code, the URL and the raw response body.",
             };
         }
     }

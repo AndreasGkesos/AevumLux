@@ -45,7 +45,7 @@ Session History is a debugging scratchpad: for each action it keeps **what you t
 
 ## Build it yourself
 
-The code the guides show is in [`samples/`](samples), as projects that run: an OpenIddict identity server, an API and clients. They need the **.NET 10 SDK**, and Node.js 20 or later for the TypeScript versions. They are outside `AevumLux.sln`, and use ports 5200 (server), 5100 (API) and 7890 (app).
+The code the guides show is in [`samples/`](samples), as projects that run: an OpenIddict identity server, an API and clients. They need the **.NET 10 SDK**, and Node.js 22 or later for the TypeScript versions. They are outside `AevumLux.sln`, and use ports 5200 (server), 5100 (API) and 7890 (app).
 
 ## Work in progress
 

@@ -25,6 +25,7 @@ public sealed class WebView2AuthorizationRedirectHandler : IAuthorizationRedirec
         Action<HttpRequestDetail>? onLoginSubmitted = null,
         Action? onPageShown = null,
         Action<int>? onAuthorizeResponse = null,
+        Action<string>? onPageFailed = null,
         CancellationToken cancellationToken = default)
     {
         var tcs = new TaskCompletionSource<Uri>();
@@ -35,6 +36,7 @@ public sealed class WebView2AuthorizationRedirectHandler : IAuthorizationRedirec
             {
                 var popup = new AuthorizePopupWindow(authorizeUrl, redirectUri);
                 popup.PageShown += () => onPageShown?.Invoke();
+                popup.PageFailed += reason => onPageFailed?.Invoke(reason);
                 popup.AuthorizeResponded += status => onAuthorizeResponse?.Invoke(status);
                 popup.Activate();
                 CloseOnCancel(popup, cancellationToken);

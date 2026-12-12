@@ -107,6 +107,10 @@ public sealed class TokenValidationService : ITokenValidationService
         else
             result.Checks.Add(Failed("Issuer", issuer, $"The token's issuer is '{jwt.Issuer}'." + TrailingSlashHint(rawToken, expectedIssuer, handler), expectedIssuer: expectedIssuer));
 
+        var keysNote = await CheckKeysBelongToIssuerAsync(expectedIssuer, jwksUri, cancellationToken);
+        if (keysNote is not null)
+            result.Checks.Add(keysNote);
+
         if (expectedAudience is not null)
         {
             const string audience = "The token audience matches the expected audience.";
@@ -143,6 +147,49 @@ public sealed class TokenValidationService : ITokenValidationService
         result.IsValid = !result.Checks.Any(c => c.Failed);
 
         return result;
+    }
+
+    /// <summary>
+    /// The signature is checked against whatever keys address was typed. If that is not the keys
+    /// address the issuer itself publishes, a token can pass without the issuer ever having signed it.
+    /// Only a note, never a failure: a provider's keys can legitimately live elsewhere.
+    /// </summary>
+    private async Task<ValidationCheck?> CheckKeysBelongToIssuerAsync(string issuer, string jwksUri, CancellationToken cancellationToken)
+    {
+        const string name = "Keys source";
+        string? published;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            var address = issuer.TrimEnd('/') + "/.well-known/openid-configuration";
+            var json = await _httpClient.GetStringAsync(address, timeout.Token);
+            using var document = JsonDocument.Parse(json);
+            published = document.RootElement.TryGetProperty("jwks_uri", out var uri) ? uri.GetString() : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException or UriFormatException)
+        {
+            if (cancellationToken.IsCancellationRequested) throw;
+            return new ValidationCheck
+            {
+                Name = name,
+                NotChecked = true,
+                Description = "Not checked: the issuer's discovery document could not be read, so there is no way to tell whether these keys belong to it. Make sure the keys address is the one this issuer publishes.",
+            };
+        }
+
+        if (string.IsNullOrWhiteSpace(published))
+            return null;
+
+        if (string.Equals(published.TrimEnd('/'), jwksUri.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+            return Passed(name, "The keys address is the one the issuer publishes in its discovery document.");
+
+        return new ValidationCheck
+        {
+            Name = name,
+            NotChecked = true,
+            Description = $"Warning: the issuer publishes its keys at '{published}', but the signature was checked against '{jwksUri}'. A token signed by someone else's keys would pass this check. Use the issuer's own keys address unless you know why it differs.",
+        };
     }
 
     private ValidationCheck CheckSignature(JwtSecurityTokenHandler handler, string rawToken, JwtSecurityToken jwt, JwksDocument jwks, List<SecurityKey> signingKeys)

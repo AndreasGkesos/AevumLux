@@ -162,6 +162,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         var loginSubmissionChannel = Channel.CreateBounded<HttpRequestDetail>(1);
 
         var pageShown = new TaskCompletionSource();
+        var pageFailed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var authorizeStatus = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var redirectTask = _redirectHandler.CaptureRedirectAsync(
@@ -170,6 +171,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             onLoginSubmitted: request => loginSubmissionChannel.Writer.TryWrite(request),
             onPageShown: () => pageShown.TrySetResult(),
             onAuthorizeResponse: status => authorizeStatus.TrySetResult(status),
+            onPageFailed: reason => pageFailed.TrySetResult(reason),
             cancellationToken);
 
         // Give the popup a moment to actually navigate and get a response back — an outright
@@ -178,7 +180,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         // ever show. Racing against a short delay here is what lets step 1 catch that failure
         // itself, instead of only finding out much later when a step that assumes success is
         // already underway.
-        var rejection = await WaitForRejectionAsync(redirectTask, authorizeStatus.Task, cancellationToken);
+        var rejection = await WaitForRejectionAsync(redirectTask, authorizeStatus.Task, pageShown.Task, pageFailed.Task, cancellationToken);
         if (rejection is not null)
         {
             authorizeRequestStep.Status = FlowStepStatus.Failed;
@@ -219,8 +221,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         yield return loginPageStep;
 
-        await Task.WhenAny(pageShown.Task, redirectTask);
-        CompleteLoginPageStep(loginPageStep, pageShown.Task.IsCompleted);
+        await Task.WhenAny(pageShown.Task, pageFailed.Task, redirectTask);
+        CompleteLoginPageStep(loginPageStep, pageShown.Task.IsCompleted, pageFailed.Task.IsCompleted ? pageFailed.Task.Result : null, redirectTask.IsFaulted);
         yield return loginPageStep;
 
         // Step 3: the user types credentials; the client's popup submits them.
@@ -263,13 +265,21 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
         if (redirectException is not null || redirectResult is null)
         {
+            if (pageShown.Task.IsCompleted && credentialSubmitStep.Request is null)
+            {
+                MarkPageAsNotSignIn(loginPageStep);
+                yield return loginPageStep;
+            }
+
             credentialSubmitStep.Status = FlowStepStatus.Failed;
             credentialSubmitStep.CompletedAt = DateTime.UtcNow;
             credentialSubmitStep.Error = new FlowError
             {
                 ErrorCode = "redirect_capture_failed",
                 RawResponse = redirectException?.Message ?? string.Empty,
-                PlainEnglishExplanation = "The browser popup was closed, timed out, or never reached the redirect URI.",
+                PlainEnglishExplanation = redirectException is OperationCanceledException
+                    ? "The sign-in window was closed before sign-in finished."
+                    : "The browser popup ended without reaching the redirect URI.",
                 LikelyCauses = ["The window was closed before sign-in finished", "The provider showed an error page instead of redirecting back", "The provider redirected to an address other than the Redirect URI entered here"],
                 ActionableFix = "Run it again and read what the sign-in window says. Check that the Redirect URI here is the one registered at your provider.",
             };
@@ -279,6 +289,12 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
         CompleteCredentialStep(credentialSubmitStep, pageShown.Task.IsCompleted);
         yield return credentialSubmitStep;
+
+        if (pageShown.Task.IsCompleted && credentialSubmitStep.Request is not null)
+        {
+            loginPageStep.ResponseExplanation += " It was a sign-in page: the form was submitted and the provider sent the browser back.";
+            yield return loginPageStep;
+        }
 
         // Step 4: the IdP validates the credentials and responds with a redirect containing the code.
         var queryParams = HttpUtility.ParseQueryString(redirectResult.Query);
@@ -591,10 +607,11 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
     /// open, so then it also waits for the user to close it.
     /// </summary>
     private static async Task<AuthorizeRequestRejectedException?> WaitForRejectionAsync(
-        Task<Uri> redirectTask, Task<int> authorizeStatus, CancellationToken cancellationToken)
+        Task<Uri> redirectTask, Task<int> authorizeStatus, Task pageShown, Task pageFailed, CancellationToken cancellationToken)
     {
-        // The delay covers a browser that never reports a status.
-        await Task.WhenAny(redirectTask, authorizeStatus, Task.Delay(TimeSpan.FromSeconds(10), cancellationToken));
+        // No timer: a slow provider that refuses late is still a refusal. A browser that reports
+        // nothing ends with a page, a failed load, a redirect or the window being closed.
+        await Task.WhenAny(redirectTask, authorizeStatus, pageShown, pageFailed, Task.Delay(Timeout.Infinite, cancellationToken));
         if (authorizeStatus.IsCompletedSuccessfully && authorizeStatus.Result >= 400)
             await Task.WhenAny(redirectTask);
         // Otherwise a cancelled run would read as an accepted request.
@@ -603,19 +620,46 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         return redirectTask.IsFaulted ? redirectTask.Exception?.InnerException as AuthorizeRequestRejectedException : null;
     }
 
-    private static void CompleteLoginPageStep(FlowStep step, bool pageWasShown)
+    private static void CompleteLoginPageStep(FlowStep step, bool pageWasShown, string? loadFailure = null, bool windowEnded = false)
     {
         step.CompletedAt = DateTime.UtcNow;
+        if (loadFailure is not null)
+        {
+            step.Status = FlowStepStatus.Failed;
+            step.Error = new FlowError
+            {
+                ErrorCode = "page_load_failed",
+                RawResponse = loadFailure,
+                PlainEnglishExplanation = $"The browser could not load the provider's page ({loadFailure}).",
+                LikelyCauses = ["The provider is not running or not reachable from this computer", "The issuer or authorization address is wrong", "A firewall, proxy or VPN is blocking it"],
+                ActionableFix = "Check the address and that the provider is running, then close the sign-in window to end this run and try again.",
+            };
+            return;
+        }
+
         if (!pageWasShown)
         {
             step.Status = FlowStepStatus.Skipped;
+            if (windowEnded)
+            {
+                step.ResponseExplanation = "The sign-in window was closed before any page appeared.";
+                return;
+            }
+
             step.ResponseExplanation = "No login page appeared. Usually the provider already had a session in this browser, or it answered with an error straight away (see the redirect below).";
             return;
         }
 
         step.Status = FlowStepStatus.Success;
         step.Response = new HttpResponseDetail { StatusCode = 200, Body = "(HTML page from the provider — not an OAuth response, so there are no fields to break down)" };
-        step.ResponseExplanation = UnreportedStatusNote + " The provider showed a page of its own. Usually that is its sign-in page. Some providers show their own error here instead of redirecting back: if the window shows an error, that is the provider's reason, so check the redirect URI and client ID first. AevumLux does not build or control this page, and OAuth does not define how it works.";
+        step.ResponseExplanation = UnreportedStatusNote + " The provider showed a page of its own. Whether it is a sign-in page is clear from what happens next: if it is, the following step shows the form being submitted. AevumLux does not build or control this page, and OAuth does not define how it works.";
+    }
+
+    /// <summary>A page appeared, but no form was submitted and the browser never came back, so it may have been an error page.</summary>
+    private static void MarkPageAsNotSignIn(FlowStep step)
+    {
+        step.Status = FlowStepStatus.Failed;
+        step.ResponseExplanation = "A page was shown, but nobody signed in and the provider never sent the browser back, so it may not have been a sign-in page. If the window showed an error, that is the provider's reason: check the redirect URI and client ID first.";
     }
 
     private static void CompleteCredentialStep(FlowStep step, bool pageWasShown)
@@ -874,9 +918,9 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 deviceResponse.Parameters.Add(Explain("device_code", deviceCode ?? string.Empty));
                 deviceResponse.Parameters.Add(Explain("user_code", userCode ?? string.Empty));
                 deviceResponse.Parameters.Add(Explain("verification_uri", verificationUri ?? string.Empty, verificationName));
-                if (root.TryGetProperty("interval", out var interval) && interval.TryGetInt32(out var intervalSeconds) && intervalSeconds > 0)
+                if (root.TryGetProperty("interval", out var interval) && LooseNumbers.TryReadSeconds(interval, out var intervalSeconds))
                     pollInterval = TimeSpan.FromSeconds(intervalSeconds);
-                if (root.TryGetProperty("expires_in", out var lifetime) && lifetime.TryGetInt32(out var lifetimeSeconds))
+                if (root.TryGetProperty("expires_in", out var lifetime) && LooseNumbers.TryReadSeconds(lifetime, out var lifetimeSeconds))
                     codeLifetime = TimeSpan.FromSeconds(lifetimeSeconds);
                 if (root.TryGetProperty("expires_in", out var deviceExpiresIn))
                     deviceResponse.Parameters.Add(Explain("expires_in_device", deviceExpiresIn.ToString(), "expires_in"));
@@ -980,15 +1024,13 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             pollFormValues[name] = value;
         var pollAuthorizationHeader = TakeBasicAuthorization(provider, pollFormValues);
 
-        // A real client polls until the code expires. The simulator stops sooner, because
-        // polling only starts once the popup is closed and there is nothing left to wait for.
-        const int maxAttempts = 12;
+        // Like a real client, poll until the code expires. The Cancel button ends the run sooner.
         var deadline = DateTime.UtcNow + codeLifetime;
         // The first attempt gets its own two cards; later "still pending" attempts all update
         // one card (same StepNumber), so they don't bury the rest of the flow.
         var pendingStepNumber = 0;
         var attempts = 0;
-        while (attempts < maxAttempts && DateTime.UtcNow + pollInterval < deadline)
+        while (DateTime.UtcNow + pollInterval < deadline)
         {
             var attempt = ++attempts;
             await Task.Delay(pollInterval, cancellationToken);
@@ -998,7 +1040,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             var pollRequestStep = new FlowStep
             {
                 StepNumber = isFirst ? ++step : pendingStepNumber,
-                Title = $"Client polls the token endpoint (attempt {attempt}/{maxAttempts})",
+                Title = $"Client polls the token endpoint (attempt {attempt})",
                 InYourApp = "Your step 3. Poll while the person signs in.\nYou need: token_endpoint, device_code and client_id. Confidential clients also authenticate here, and Google requires the client_secret it issues.\nDo: POST grant_type=urn:ietf:params:oauth:grant-type:device_code every interval seconds (5 if none is given). authorization_pending: keep waiting. slow_down: add 5 seconds. access_denied, expired_token or any other error: stop.",
                 Explanation = $"While waiting for the user to approve, AevumLux polls the token endpoint with the device_code every {pollInterval.TotalSeconds:0} seconds (the server's interval, or 5 if it gives none, plus 5 each time it answers slow_down).",
                 Status = FlowStepStatus.InProgress,
@@ -1105,14 +1147,14 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 yield return new FlowStep
                 {
                     StepNumber = pendingStepNumber,
-                    Title = $"Still waiting for approval (attempt {attempt}/{maxAttempts})",
+                    Title = $"Still waiting for approval (attempt {attempt})",
                     Explanation = pollRequestStep.Explanation,
                     Status = FlowStepStatus.Success,
                     StartedAt = pollRequestStep.StartedAt,
                     CompletedAt = DateTime.UtcNow,
                     Request = pollRequestStep.Request,
                     Response = pollResponse,
-                    ResponseExplanation = "Not approved yet. This card updates with each new attempt.",
+                    ResponseExplanation = "Not approved yet. This card updates with each new attempt. Polling goes on until the code expires, as a real device would; press Cancel to stop.",
                 };
                 continue;
             }
@@ -1147,7 +1189,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             {
                 ErrorCode = "polling_timeout",
                 RawResponse = string.Empty,
-                PlainEnglishExplanation = $"Gave up after {attempts} polls without approval. A real client would keep polling until the code expires, {codeLifetime.TotalMinutes:0} minutes after it was issued.",
+                PlainEnglishExplanation = $"The code expired after {attempts} polls without approval ({codeLifetime.TotalMinutes:0.#} minutes after it was issued).",
                 LikelyCauses = ["The sign-in wasn't finished in the verification window", "A different user code was typed"],
                 ActionableFix = "Run the flow again and approve it, then close the window if it is still open.",
             },
@@ -1287,6 +1329,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         var loginSubmissionChannel = Channel.CreateBounded<HttpRequestDetail>(1);
 
         var pageShown = new TaskCompletionSource();
+        var pageFailed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var authorizeStatus = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var redirectTask = _redirectHandler.CaptureRedirectAsync(
@@ -1295,9 +1338,10 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             onLoginSubmitted: request => loginSubmissionChannel.Writer.TryWrite(request),
             onPageShown: () => pageShown.TrySetResult(),
             onAuthorizeResponse: status => authorizeStatus.TrySetResult(status),
+            onPageFailed: reason => pageFailed.TrySetResult(reason),
             cancellationToken);
 
-        var rejection = await WaitForRejectionAsync(redirectTask, authorizeStatus.Task, cancellationToken);
+        var rejection = await WaitForRejectionAsync(redirectTask, authorizeStatus.Task, pageShown.Task, pageFailed.Task, cancellationToken);
         if (rejection is not null)
         {
             authorizeRequestStep.Status = FlowStepStatus.Failed;
@@ -1334,8 +1378,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         };
         yield return loginPageStep;
 
-        await Task.WhenAny(pageShown.Task, redirectTask);
-        CompleteLoginPageStep(loginPageStep, pageShown.Task.IsCompleted);
+        await Task.WhenAny(pageShown.Task, pageFailed.Task, redirectTask);
+        CompleteLoginPageStep(loginPageStep, pageShown.Task.IsCompleted, pageFailed.Task.IsCompleted ? pageFailed.Task.Result : null, redirectTask.IsFaulted);
         yield return loginPageStep;
 
         // Step 3: the user types credentials; the client's popup submits them.
@@ -1378,13 +1422,21 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
         if (redirectException is not null || redirectResult is null)
         {
+            if (pageShown.Task.IsCompleted && credentialSubmitStep.Request is null)
+            {
+                MarkPageAsNotSignIn(loginPageStep);
+                yield return loginPageStep;
+            }
+
             credentialSubmitStep.Status = FlowStepStatus.Failed;
             credentialSubmitStep.CompletedAt = DateTime.UtcNow;
             credentialSubmitStep.Error = new FlowError
             {
                 ErrorCode = "redirect_capture_failed",
                 RawResponse = redirectException?.Message ?? string.Empty,
-                PlainEnglishExplanation = "The browser popup was closed, timed out, or never reached the redirect URI.",
+                PlainEnglishExplanation = redirectException is OperationCanceledException
+                    ? "The sign-in window was closed before sign-in finished."
+                    : "The browser popup ended without reaching the redirect URI.",
                 LikelyCauses = ["The window was closed before sign-in finished", "The provider showed an error page instead of redirecting back", "The provider redirected to an address other than the Redirect URI entered here"],
                 ActionableFix = "Run it again and read what the sign-in window says. Check that the Redirect URI here is the one registered at your provider.",
             };
@@ -1395,12 +1447,20 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         CompleteCredentialStep(credentialSubmitStep, pageShown.Task.IsCompleted);
         yield return credentialSubmitStep;
 
+        if (pageShown.Task.IsCompleted && credentialSubmitStep.Request is not null)
+        {
+            loginPageStep.ResponseExplanation += " It was a sign-in page: the form was submitted and the provider sent the browser back.";
+            yield return loginPageStep;
+        }
+
         // Step 4: the IdP validates credentials and redirects with the access token in the fragment.
         // The access token is in the URL FRAGMENT (after #), which browsers never send to the
         // server — so it has to be parsed client-side from the captured redirect URL itself,
         // unlike Authorization Code's query-string parameters.
         var fragment = redirectResult.Fragment.TrimStart('#');
-        var fragmentParams = HttpUtility.ParseQueryString(fragment);
+        // The standard puts the answer after the '#', but some providers put errors after the '?'.
+        var answerInQuery = fragment.Length == 0 && redirectResult.Query.Length > 1;
+        var fragmentParams = HttpUtility.ParseQueryString(answerInQuery ? redirectResult.Query.TrimStart('?') : fragment);
         var accessToken = fragmentParams["access_token"];
         var returnedState = fragmentParams["state"];
         var error = fragmentParams["error"];
@@ -1484,7 +1544,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             authRedirectStep.Error = new FlowError
             {
                 ErrorCode = error,
-                RawResponse = redirectResult.Fragment,
+                RawResponse = answerInQuery ? redirectResult.Query : redirectResult.Fragment,
                 PlainEnglishExplanation = $"The authorization server returned an error: {fragmentParams["error_description"] ?? error}",
                 LikelyCauses = causes,
                 ActionableFix = fix,

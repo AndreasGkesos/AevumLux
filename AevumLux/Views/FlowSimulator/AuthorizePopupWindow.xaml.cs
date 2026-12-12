@@ -30,6 +30,9 @@ public sealed partial class AuthorizePopupWindow : Window
     /// <summary>Raised when a page loads successfully, as opposed to a redirect straight back.</summary>
     public event Action? PageShown;
 
+    /// <summary>Raised with the reason when a page could not be loaded at all, such as a server that is down.</summary>
+    public event Action<string>? PageFailed;
+
     /// <summary>Raised with the HTTP status of the authorize request itself.</summary>
     public event Action<int>? AuthorizeResponded;
 
@@ -104,7 +107,7 @@ public sealed partial class AuthorizePopupWindow : Window
 
         Browser.CoreWebView2.NavigationStarting += (_, args) =>
         {
-            if (args.Uri.StartsWith(_redirectUri, StringComparison.OrdinalIgnoreCase))
+            if (MatchesRedirect(args.Uri, _redirectUri))
             {
                 args.Cancel = true;
                 _redirectCaptured.TrySetResult(new Uri(args.Uri));
@@ -159,9 +162,24 @@ public sealed partial class AuthorizePopupWindow : Window
         {
             if (args.IsSuccess)
                 PageShown?.Invoke();
+            // Cancelling the navigation to the redirect URI also ends here, and is not a failure.
+            else if (args.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled && !_redirectCaptured.Task.IsCompleted)
+                PageFailed?.Invoke(args.WebErrorStatus.ToString());
         };
 
         Browser.CoreWebView2.Navigate(authorizeUrl.ToString());
+    }
+
+    /// <summary>
+    /// True for the redirect URI itself, with or without a query or fragment. A longer path such as
+    /// /callbackevil is somewhere else, and an empty redirect URI matches nothing.
+    /// </summary>
+    private static bool MatchesRedirect(string uri, string redirectUri)
+    {
+        if (string.IsNullOrWhiteSpace(redirectUri) || !uri.StartsWith(redirectUri, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return uri.Length == redirectUri.Length || redirectUri.EndsWith('/') || uri[redirectUri.Length] is '?' or '#' or '/';
     }
 
     /// <summary>Reads why the provider refused before the window, and the response with it, goes away.</summary>

@@ -82,10 +82,10 @@ public sealed partial class ClaimsInspectorViewModel : ObservableObject
             ? FormatJsonElement(el)
             : value?.ToString() ?? string.Empty;
 
-        if (UnixTimestampClaims.Contains(key) && long.TryParse(displayValue, out var unix))
+        if (UnixTimestampClaims.Contains(key) && AevumLux.Core.Helpers.LooseNumbers.TryReadTimestamp(displayValue, out var inMilliseconds) is { } utc)
         {
-            var utc = DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime;
-            displayValue = $"{displayValue}  ({utc:yyyy-MM-dd HH:mm:ss} UTC)";
+            var note = inMilliseconds ? ", looks like milliseconds; the standard says seconds" : string.Empty;
+            displayValue = $"{displayValue}  ({utc:yyyy-MM-dd HH:mm:ss} UTC{note})";
         }
 
         return new InspectedClaim(key, displayValue, Categorize(key), Describe(key));

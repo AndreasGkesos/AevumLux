@@ -30,6 +30,9 @@ public sealed class DiscoveryService : IDiscoveryService
     {
         Guard.AgainstNullOrWhiteSpace(issuerUrl, nameof(issuerUrl));
 
+        if (!Uri.TryCreate(issuerUrl.Trim(), UriKind.Absolute, out var issuerUri) || issuerUri.Scheme is not ("https" or "http"))
+            throw new HttpRequestException($"'{issuerUrl.Trim()}' is not a full address. Start the issuer with https://, for example https://login.example.com (http:// is fine for a server on this computer).");
+
         var discoveryUrl = BuildDiscoveryUrl(issuerUrl);
         _logger.LogInformation("Fetching discovery document from {Url}", discoveryUrl);
 

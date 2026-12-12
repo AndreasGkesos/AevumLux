@@ -186,7 +186,11 @@ app.MapPost("/login", async (HttpContext http, IAntiforgery antiforgery) =>
     await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
 
     // Only ever back to a page of this server, never to an address someone slipped into the link.
-    return Results.LocalRedirect(returnUrl);
+    return Results.LocalRedirect(IsLocalPath(returnUrl) ? returnUrl : "/");
 });
+
+// A local path starts with one slash. Empty, "//host" and full addresses would make LocalRedirect throw.
+static bool IsLocalPath(string url) =>
+    url.Length > 0 && url[0] == '/' && (url.Length == 1 || (url[1] != '/' && url[1] != '\\'));
 
 app.Run();

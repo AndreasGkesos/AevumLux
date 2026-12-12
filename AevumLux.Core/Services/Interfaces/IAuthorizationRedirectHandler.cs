@@ -19,7 +19,8 @@ public interface IAuthorizationRedirectHandler
     /// <paramref name="onPageShown"/> is invoked when a page actually loads in the browser; it stays
     /// uncalled when the server redirects straight back, for example with an existing session.
     /// <paramref name="onAuthorizeResponse"/> receives the HTTP status of the authorize request
-    /// itself. On an error status the browser may stay open showing the provider's error page,
+    /// itself. <paramref name="onPageFailed"/> receives the reason when a page could not be loaded at all
+    /// (provider down, wrong address). On an error status the browser may stay open showing the provider's error page,
     /// and the task then ends only when the user closes it.
     /// </summary>
     Task<Uri> CaptureRedirectAsync(
@@ -28,6 +29,7 @@ public interface IAuthorizationRedirectHandler
         Action<HttpRequestDetail>? onLoginSubmitted = null,
         Action? onPageShown = null,
         Action<int>? onAuthorizeResponse = null,
+        Action<string>? onPageFailed = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

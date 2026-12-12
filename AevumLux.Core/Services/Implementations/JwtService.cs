@@ -84,9 +84,6 @@ public sealed class JwtService : IJwtService
             return null;
 
         var text = raw is JsonElement el ? el.GetRawText() : raw.ToString();
-        if (long.TryParse(text, out var unix))
-            return DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime;
-
-        return null;
+        return text is null ? null : LooseNumbers.TryReadTimestamp(text, out _);
     }
 }

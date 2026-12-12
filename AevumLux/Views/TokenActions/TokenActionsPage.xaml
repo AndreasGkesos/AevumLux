@@ -47,6 +47,13 @@
                 Message="UserInfo: who is the user? Returns the claims the provider releases for an access token.&#x0a;Introspect: is this token still active? Usually needs the client's secret.&#x0a;Revoke: cancel the token. APIs that only check the signature and expiry still accept it until it expires." />
 
             <InfoBar
+                IsOpen="{x:Bind ViewModel.WarningMessage, Mode=OneWay, Converter={StaticResource StringToBoolConverter}}"
+                Severity="Warning"
+                IsClosable="False"
+                Title="Check the provider first"
+                Message="{x:Bind ViewModel.WarningMessage, Mode=OneWay}" />
+
+            <InfoBar
                 IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource StringToBoolConverter}}"
                 Severity="Error"
                 IsClosable="False"

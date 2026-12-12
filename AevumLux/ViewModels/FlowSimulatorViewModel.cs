@@ -438,9 +438,17 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         {
             ErrorMessage = ex.Message;
         }
+        // A request failed part-way through (a timeout, a dropped connection).
+        catch (HttpRequestException ex)
+        {
+            ErrorMessage = ex.Message;
+            FailUnfinishedSteps(ex.Message);
+            _logger.LogWarning("Flow request failed. FlowType={FlowType} Reason={Reason}", flow, ex.Message);
+        }
         catch (Exception ex)
         {
             ErrorMessage = $"Unexpected error: {ex.Message}";
+            FailUnfinishedSteps(ex.Message);
             _logger.LogError(ex, "Flow run failed unexpectedly. FlowType={FlowType}", flow);
         }
         finally
@@ -537,6 +545,29 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     partial void OnUsernameChanged(string value) => RunCommand.NotifyCanExecuteChanged();
 
     partial void OnPasswordChanged(string value) => RunCommand.NotifyCanExecuteChanged();
+
+    /// <summary>A run that ends on an error must not leave a card spinning.</summary>
+    private void FailUnfinishedSteps(string reason)
+    {
+        for (var i = 0; i < Steps.Count; i++)
+        {
+            var step = Steps[i];
+            if (step.Status != FlowStepStatus.InProgress)
+                continue;
+
+            step.Status = FlowStepStatus.Failed;
+            step.CompletedAt = DateTime.UtcNow;
+            step.Error ??= new FlowError
+            {
+                ErrorCode = "request_failed",
+                RawResponse = reason,
+                PlainEnglishExplanation = reason,
+                LikelyCauses = ["The provider is not reachable or did not answer in time"],
+                ActionableFix = "Check the address and the provider, then run it again.",
+            };
+            Steps[i] = step;
+        }
+    }
 
     private void TryExtractTokens(string rawJson)
     {

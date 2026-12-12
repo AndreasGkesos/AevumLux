@@ -26,7 +26,7 @@ public partial class App : Application
     /// <summary>The application-wide service provider. Available after <see cref="OnLaunched"/>.</summary>
     public static IServiceProvider Services { get; private set; } = null!;
 
-    private ShellWindow? _shellWindow;
+    private static ShellWindow? _shellWindow;
 
     /// <summary>
     /// Lets the minimum log level be changed at runtime (Settings page) without restarting the
@@ -96,6 +96,18 @@ public partial class App : Application
         _shellWindow = new ShellWindow();
         _shellWindow.Closed += (_, _) => (Services as IDisposable)?.Dispose();
         _shellWindow.Activate();
+    }
+
+    /// <summary>Called when a second copy of the app is started: shows the window of this one.</summary>
+    public static void BringToFront()
+    {
+        var window = _shellWindow;
+        window?.DispatcherQueue.TryEnqueue(() =>
+        {
+            if (window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized } presenter)
+                presenter.Restore();
+            window.Activate();
+        });
     }
 
     /// <summary>
@@ -226,9 +238,10 @@ public partial class App : Application
 
         services.AddSingleton(_ => new LiteDbContext(dbPath));
         services.AddSingleton<IAppSettingsService>(_ => new AppSettingsService(DataFolder));
-        services.AddHttpClient<IDiscoveryService, DiscoveryService>();
-        services.AddHttpClient<ITokenActionsService, TokenActionsService>();
-        services.AddHttpClient<ITokenValidationService, TokenValidationService>();
+        services.AddTransient<RequestTimeoutHandler>();
+        services.AddHttpClient<IDiscoveryService, DiscoveryService>().AddHttpMessageHandler<RequestTimeoutHandler>();
+        services.AddHttpClient<ITokenActionsService, TokenActionsService>().AddHttpMessageHandler<RequestTimeoutHandler>();
+        services.AddHttpClient<ITokenValidationService, TokenValidationService>().AddHttpMessageHandler<RequestTimeoutHandler>();
     }
 
     private static void RegisterRepositories(IServiceCollection services)
@@ -243,7 +256,7 @@ public partial class App : Application
         services.AddTransient<IJwtService, JwtService>();
         services.AddSingleton<IAuthorizationRedirectHandler>(_ =>
             new WebView2AuthorizationRedirectHandler(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()));
-        services.AddHttpClient<IFlowSimulatorService, FlowSimulatorService>();
+        services.AddHttpClient<IFlowSimulatorService, FlowSimulatorService>().AddHttpMessageHandler<RequestTimeoutHandler>();
     }
 
     private static void RegisterViewModels(IServiceCollection services)
@@ -261,6 +274,7 @@ public partial class App : Application
         services.AddTransient<TokenDiffViewModel>();
         services.AddTransient<ProviderManagerViewModel>();
         services.AddTransient<SessionHistoryViewModel>();
-        services.AddTransient<SettingsViewModel>();
+        // One instance, so the test server's log is still there when you come back to Settings.
+        services.AddSingleton<SettingsViewModel>();
     }
 }

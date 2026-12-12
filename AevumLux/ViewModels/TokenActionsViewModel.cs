@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Text;
+using System.Text.Json;
 using AevumLux.Core.Models;
 using AevumLux.Core.Services.Implementations;
 using AevumLux.Core.Services.Interfaces;
@@ -49,6 +51,12 @@ public sealed partial class TokenActionsViewModel : ObservableObject
     [ObservableProperty]
     private FlowStep? _result;
 
+    /// <summary>Shown when the token was issued by someone other than the provider typed in; pressing the same button again sends it anyway.</summary>
+    [ObservableProperty]
+    private string? _warningMessage;
+
+    private string? _acknowledgedMismatch;
+
     public bool CanRun => !IsBusy && !string.IsNullOrWhiteSpace(IssuerUrl) && !string.IsNullOrWhiteSpace(Token);
 
     public TokenActionsViewModel(ITokenActionsService tokenActions, IDiscoveryService discoveryService, ISessionHistoryService sessionHistory, ILogger<TokenActionsViewModel> logger, ProviderPicker providerPicker)
@@ -78,11 +86,43 @@ public sealed partial class TokenActionsViewModel : ObservableObject
             Providers.Add(provider);
     }
 
+    /// <summary>The iss claim of a JWT, read without checking anything, or null for a token that is not one.</summary>
+    private static string? TokenIssuer(string token)
+    {
+        var parts = token.Split('.');
+        if (parts.Length != 3) return null;
+        try
+        {
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+            using var document = JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(payload)));
+            return document.RootElement.TryGetProperty("iss", out var iss) && iss.ValueKind == JsonValueKind.String ? iss.GetString() : null;
+        }
+        catch (Exception ex) when (ex is FormatException or JsonException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     public async Task RunAsync(TokenAction action)
     {
         if (!CanRun) return;
 
         ErrorMessage = null;
+        WarningMessage = null;
+
+        var typedIssuer = IssuerUrl.Trim();
+        var tokenIssuer = TokenIssuer(Token.Trim());
+        if (tokenIssuer is not null
+            && !typedIssuer.Contains('{')
+            && !string.Equals(tokenIssuer.TrimEnd('/'), typedIssuer.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)
+            && _acknowledgedMismatch != $"{action}|{typedIssuer}|{tokenIssuer}")
+        {
+            _acknowledgedMismatch = $"{action}|{typedIssuer}|{tokenIssuer}";
+            WarningMessage = $"Nothing was sent. This token says it was issued by '{tokenIssuer}', but the provider entered here is '{typedIssuer}'. Sending it there hands the token (and the client secret, if any) to a server that did not issue it. Press the button again to send it anyway.";
+            return;
+        }
+
         Result = null;
         IsBusy = true;
 

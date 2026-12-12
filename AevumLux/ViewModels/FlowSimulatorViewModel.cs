@@ -133,6 +133,9 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasAccessToken;
 
+    /// <summary>Every token the run's responses carried (access, ID and refresh), one tile each, in that order.</summary>
+    public ObservableCollection<ReturnedToken> ReturnedTokens { get; } = [];
+
     /// <summary>
     /// True when the Issuer URL points at the bundled local test IdP and it isn't currently
     /// running — drives a friendly "start it" prompt instead of letting the run fail with a
@@ -329,6 +332,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         HasAccessToken = false;
         LastAccessToken = string.Empty;
         LastRefreshToken = string.Empty;
+        ReturnedTokens.Clear();
         Steps.Clear();
         IsBusy = true;
 
@@ -569,25 +573,68 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         }
     }
 
-    private void TryExtractTokens(string rawJson)
+    private void TryExtractTokens(string body)
     {
+        string? accessToken = null, idToken = null, refreshToken = null;
+
         try
         {
-            using var doc = JsonDocument.Parse(rawJson);
+            using var doc = JsonDocument.Parse(body);
             var root = doc.RootElement;
-
-            if (root.TryGetProperty("access_token", out var token))
-            {
-                LastAccessToken = token.GetString() ?? string.Empty;
-                HasAccessToken = !string.IsNullOrEmpty(LastAccessToken);
-            }
-
-            if (root.TryGetProperty("refresh_token", out var refresh))
-                LastRefreshToken = refresh.GetString() ?? string.Empty;
+            accessToken = ReadString(root, "access_token");
+            idToken = ReadString(root, "id_token");
+            refreshToken = ReadString(root, "refresh_token");
         }
         catch (JsonException)
         {
-            // Not JSON (e.g. an error body already handled elsewhere) — nothing to extract.
+            // Implicit flow: the tokens are in the redirect address after the '#', not in a JSON body.
+            var hash = body.IndexOf('#');
+            if (hash >= 0)
+            {
+                var fragment = System.Web.HttpUtility.ParseQueryString(body[(hash + 1)..]);
+                accessToken = fragment["access_token"];
+                idToken = fragment["id_token"];
+            }
         }
+
+        if (!string.IsNullOrEmpty(accessToken))
+        {
+            LastAccessToken = accessToken;
+            HasAccessToken = true;
+        }
+
+        if (!string.IsNullOrEmpty(refreshToken))
+            LastRefreshToken = refreshToken;
+
+        ShowToken("Access Token", accessToken);
+        ShowToken("ID Token", idToken);
+        ShowToken("Refresh Token", refreshToken);
+    }
+
+    private static string? ReadString(JsonElement root, string name) =>
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    /// <summary>Adds a tile for the token, or replaces the one already there when a later step returns a newer one.</summary>
+    private void ShowToken(string name, string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return;
+
+        var existing = ReturnedTokens.ToList().FindIndex(t => t.Name == name);
+        if (existing >= 0)
+        {
+            ReturnedTokens[existing] = new ReturnedToken(name, value);
+            return;
+        }
+
+        // Access, then ID, then refresh, whichever order the responses came in.
+        string[] order = ["Access Token", "ID Token", "Refresh Token"];
+        var position = ReturnedTokens.Count(t => Array.IndexOf(order, t.Name) < Array.IndexOf(order, name));
+        ReturnedTokens.Insert(position, new ReturnedToken(name, value));
     }
 }
+
+/// <summary>A token returned by a flow, shown in a tile under the steps.</summary>
+public sealed record ReturnedToken(string Name, string Value);

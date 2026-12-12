@@ -35,6 +35,13 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string LogFolderPath => LogPaths.LogFolder;
 
+    /// <summary>The release number, such as 1.6.2. The build adds the commit after a "+", which is left out here.</summary>
+    public string AppVersion { get; } = System.Reflection.Assembly.GetExecutingAssembly()
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+        .Select(attribute => attribute.InformationalVersion.Split('+')[0])
+        .FirstOrDefault() ?? "unknown";
+
     public ObservableCollection<string> LogLevels { get; } = ["Debug", "Information", "Warning"];
 
     [ObservableProperty]

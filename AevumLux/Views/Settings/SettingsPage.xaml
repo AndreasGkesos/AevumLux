@@ -159,6 +159,20 @@
                     <Button Content="Delete my data and close" Click="DeleteData_Click" />
                 </StackPanel>
             </Border>
+
+            <Border
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True">
+                        <Run Text="AevumLux version " /><Run Text="{x:Bind ViewModel.AppVersion}" FontWeight="SemiBold" />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
         </StackPanel>
         </Grid>
     </Grid>

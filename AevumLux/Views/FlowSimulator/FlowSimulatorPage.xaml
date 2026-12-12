@@ -685,24 +685,34 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- Final token -->
-                <Border
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="16"
-                    Visibility="{x:Bind ViewModel.HasAccessToken, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="Access Token" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock
-                            Text="{x:Bind ViewModel.LastAccessToken, Mode=OneWay}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            FontFamily="Cascadia Code, Consolas, Courier New"
-                            TextWrapping="Wrap"
-                            IsTextSelectionEnabled="True" />
-                    </StackPanel>
-                </Border>
+                <!-- One tile for every token the run's responses carried: access, ID and refresh -->
+                <ItemsControl ItemsSource="{x:Bind ViewModel.ReturnedTokens}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="16" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ReturnedToken">
+                            <Border
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="16">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock
+                                        Text="{x:Bind Value}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        FontFamily="Cascadia Code, Consolas, Courier New"
+                                        TextWrapping="Wrap"
+                                        IsTextSelectionEnabled="True" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </ScrollViewer>
     </Grid>

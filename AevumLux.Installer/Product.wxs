@@ -97,6 +97,16 @@
          a dialog control: that property can only be set via command line. User data
          is never touched here: the app's Settings page deletes it. -->
     <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+
+    <!-- The app's logo on the welcome and finish pages and in the banner of the others, drawn from
+         AevumLux\Assets\AppIcon.png by tools\make-installer-images.py. Without these WixUI
+         shows its own red artwork. -->
+    <WixVariable Id="WixUIDialogBmp" Value="Assets\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="Assets\banner.bmp" />
+
+    <!-- The icon in Settings > Apps > Installed apps. -->
+    <Icon Id="AppIcon.ico" SourceFile="..\AevumLux\Assets\AppIcon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
 
   </Package>

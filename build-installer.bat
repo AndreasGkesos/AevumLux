@@ -51,6 +51,10 @@ echo Building installer (version %PRODUCT_VERSION%)...
 dotnet build "%~dp0AevumLux.Installer\AevumLux.Installer.wixproj" -c Release -p:DefineConstants=ProductVersion=%PRODUCT_VERSION%
 if errorlevel 1 goto :error
 
+REM WiX always writes the title "Installation Database"; put the version in it instead.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\set-msi-title.ps1" -Msi "%~dp0AevumLux.Installer\bin\Release\AevumLux.Installer.msi" -Title "AevumLux %PRODUCT_VERSION% Installer"
+if errorlevel 1 goto :error
+
 echo.
 echo Done. Installer at AevumLux.Installer\bin\Release\AevumLux.Installer.msi
 exit /b 0

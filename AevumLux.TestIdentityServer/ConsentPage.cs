@@ -9,14 +9,14 @@ namespace AevumLux.TestIdentityServer;
 /// </summary>
 internal static class ConsentPage
 {
-    public static string Render(string userCode, string deviceName, IEnumerable<string> scopes)
+    public static string Render(string userCode, string deviceName, IEnumerable<string> scopes, string antiforgeryToken)
     {
         var code = WebUtility.HtmlEncode(userCode);
         var scopeList = new StringBuilder();
         foreach (var scope in scopes)
             scopeList.Append($"<li>{WebUtility.HtmlEncode(scope)}</li>");
 
-        var action = $"/connect/verify?user_code={Uri.EscapeDataString(userCode)}";
+        var action = WebUtility.HtmlEncode($"/connect/verify?user_code={Uri.EscapeDataString(userCode)}");
 
         return $$"""
             <!DOCTYPE html>
@@ -44,10 +44,11 @@ internal static class ConsentPage
                     <p>Code <span class="code">{{code}}</span></p>
                     <p><strong>{{WebUtility.HtmlEncode(deviceName)}}</strong> wants to sign in as <strong>Test User</strong> and will be able to:</p>
                     <ul>{{scopeList}}</ul>
-                    <form method="post">
+                    <form method="post" action="{{action}}">
                         <input type="hidden" name="user_code" value="{{code}}" />
-                        <button class="allow" type="submit" formaction="{{action}}&decision=allow">Allow</button>
-                        <button class="cancel" type="submit" formaction="{{action}}&decision=deny">Cancel</button>
+                        <input type="hidden" name="__RequestVerificationToken" value="{{WebUtility.HtmlEncode(antiforgeryToken)}}" />
+                        <button class="allow" type="submit" name="decision" value="allow">Allow</button>
+                        <button class="cancel" type="submit" name="decision" value="deny">Cancel</button>
                     </form>
                 </div>
             </body>

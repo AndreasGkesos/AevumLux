@@ -2,6 +2,7 @@ using System.Security.Claims;
 using AevumLux.TestIdentityServer;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
@@ -33,6 +34,9 @@ builder.Services.AddDbContext<IdentityServerDbContext>(options =>
 // authentication scheme, not something OpenIddict validates standalone. A minimal cookie
 // scheme (no ASP.NET Identity, no real user store — this is still a test IdP with one fixed
 // test user) is the smallest way to give it that "already signed in" session to work with.
+// Protects the device approval form: the Allow button must come from the page this server showed.
+builder.Services.AddAntiforgery();
+
 builder.Services.AddAuthentication(CookieScheme)
     .AddCookie(CookieScheme, options =>
     {
@@ -51,16 +55,16 @@ builder.Services.AddOpenIddict()
     {
         options.SetAuthorizationEndpointUris("/connect/authorize")
             .SetTokenEndpointUris("/connect/token")
-            .SetDeviceEndpointUris("/connect/device")
-            .SetVerificationEndpointUris("/connect/verify")
-            .SetUserinfoEndpointUris("/connect/userinfo")
+            .SetDeviceAuthorizationEndpointUris("/connect/device")
+            .SetEndUserVerificationEndpointUris("/connect/verify")
+            .SetUserInfoEndpointUris("/connect/userinfo")
             .SetIntrospectionEndpointUris("/connect/introspect")
             .SetRevocationEndpointUris("/connect/revoke");
 
         options.AllowClientCredentialsFlow();
         options.AllowAuthorizationCodeFlow();
         options.AllowRefreshTokenFlow();
-        options.AllowDeviceCodeFlow();
+        options.AllowDeviceAuthorizationFlow();
 
         // Implicit and ROPC ("password") are both still natively supported by OpenIddict —
         // this is a general-purpose OAuth/OIDC library, not an opinionated one — but neither
@@ -72,6 +76,9 @@ builder.Services.AddOpenIddict()
         options.AllowPasswordFlow();
 
         options.RequireProofKeyForCodeExchange();
+
+        // OAuth 2.1 allows only S256. "plain" sends the verifier itself, which defeats the point.
+        options.Configure(serverOptions => serverOptions.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain));
 
         // Deliberately issues a bad ID token for the clients that ask for one, so the client's
         // checks have something to catch. Runs after OpenIddict has prepared the token's claims
@@ -133,7 +140,7 @@ builder.Services.AddOpenIddict()
         options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
             .UseInlineHandler(context =>
             {
-                if (context.EndpointType == OpenIddictServerEndpointType.Device
+                if (context.EndpointType == OpenIddictServerEndpointType.DeviceAuthorization
                     && context.Request?.ClientId is { } clientId
                     && clientsById.TryGetValue(clientId, out var client)
                     && client.DeviceCodeLifetime is { } lifetime)
@@ -169,13 +176,27 @@ builder.Services.AddOpenIddict()
             .DisableTransportSecurityRequirement()
             .EnableAuthorizationEndpointPassthrough()
             .EnableTokenEndpointPassthrough()
-            .EnableVerificationEndpointPassthrough()
-            .EnableUserinfoEndpointPassthrough();
+            .EnableEndUserVerificationEndpointPassthrough()
+            .EnableUserInfoEndpointPassthrough();
     });
 
 var app = builder.Build();
 
 await SeedAllScenariosAsync(app, allClients);
+
+// The pages this server shows must not be framed by another site (clickjacking on Allow) or cached.
+app.Use(async (httpContext, next) =>
+{
+    httpContext.Response.Headers.XFrameOptions = "DENY";
+    httpContext.Response.Headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+    httpContext.Response.OnStarting(() =>
+    {
+        if (httpContext.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
+            httpContext.Response.Headers.CacheControl = "no-store";
+        return Task.CompletedTask;
+    });
+    await next();
+});
 
 // Runs before OpenIddict, which would otherwise refuse the request in plain text.
 app.Use(async (httpContext, next) =>
@@ -230,7 +251,7 @@ app.MapMethods("/connect/authorize", ["GET", "POST"], async (HttpContext httpCon
     var (username, password) = ResolveLoginCredentials(request.ClientId);
 
     if (httpContext.Request.Method == HttpMethods.Get)
-        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, offerDecline: OffersDecline(request.ClientId)), "text/html");
+        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, offerDecline: OffersDecline(request.ClientId)), "text/html; charset=utf-8");
 
     var form = await httpContext.Request.ReadFormAsync();
 
@@ -239,11 +260,7 @@ app.MapMethods("/connect/authorize", ["GET", "POST"], async (HttpContext httpCon
         return Results.Forbid(DeclineProperties("The user did not allow the app to sign them in."), [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
 
     if (form["username"] != username || form["password"] != password)
-        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, invalidAttempt: true, offerDecline: OffersDecline(request.ClientId)), "text/html");
-
-    var applicationManager = httpContext.RequestServices.GetRequiredService<IOpenIddictApplicationManager>();
-    var application = await applicationManager.FindByClientIdAsync(request.ClientId!)
-        ?? throw new InvalidOperationException("The client application could not be found.");
+        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, invalidAttempt: true, offerDecline: OffersDecline(request.ClientId)), "text/html; charset=utf-8");
 
     var identity = new ClaimsIdentity(
         authenticationType: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
@@ -279,15 +296,17 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     // two separate steps here, matching OpenIddict's own device-flow sample pattern.
     //
     // Like a real provider, the person then sees an approval screen ("Allow this device?") and
-    // chooses Allow or Cancel. The two buttons post to this same endpoint with decision=allow or
-    // decision=deny in the URL, which is also how the sign-in window knows the person has finished.
-    var isDecision = httpContext.Request.Query.ContainsKey("decision");
+    // chooses Allow or Cancel. The two buttons post a form to this same endpoint with decision=allow
+    // or decision=deny in its body. Only a POST carrying the antiforgery token can decide anything:
+    // opening a link (a GET) can show the page and never approve.
+    var isPost = httpContext.Request.Method == HttpMethods.Post;
+    var form = isPost ? await httpContext.Request.ReadFormAsync() : null;
+    var decision = form?["decision"].ToString();
 
-    if (httpContext.Request.Method == HttpMethods.Post && !isDecision)
+    if (form is not null && string.IsNullOrEmpty(decision))
     {
-        var form = await httpContext.Request.ReadFormAsync();
         if (form["username"] != DefaultTestUsername || form["password"] != DefaultTestPassword)
-            return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", DefaultTestUsername, DefaultTestPassword, invalidAttempt: true, requireUserCode: true), "text/html");
+            return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", DefaultTestUsername, DefaultTestPassword, invalidAttempt: true, requireUserCode: true), "text/html; charset=utf-8");
 
         var sessionIdentity = new ClaimsIdentity(authenticationType: CookieScheme);
         sessionIdentity.AddClaim(new Claim(Claims.Subject, "test-user-001"));
@@ -304,7 +323,7 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     // handles correlating request.UserCode with a pending device authorization.
     var cookieAuthentication = await httpContext.AuthenticateAsync(CookieScheme);
     if (!cookieAuthentication.Succeeded || string.IsNullOrEmpty(request.UserCode))
-        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", DefaultTestUsername, DefaultTestPassword, requireUserCode: true), "text/html");
+        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", DefaultTestUsername, DefaultTestPassword, requireUserCode: true), "text/html; charset=utf-8");
 
     // Signed in AND a user_code is present — ask OpenIddict itself whether that code matches
     // a real pending device authorization. For an unknown or expired code AuthenticateAsync
@@ -315,17 +334,21 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     var deviceClientId = deviceAuthentication.Principal?.GetClaim(Claims.ClientId);
 
     if (string.IsNullOrEmpty(deviceClientId))
-        return Results.Content(LoginPage.Render("", DefaultTestUsername, DefaultTestPassword, invalidAttempt: true, requireUserCode: true), "text/html", statusCode: StatusCodes.Status400BadRequest);
+        return Results.Content(LoginPage.Render("", DefaultTestUsername, DefaultTestPassword, invalidAttempt: true, requireUserCode: true), "text/html; charset=utf-8", statusCode: StatusCodes.Status400BadRequest);
 
-    // First visit with a valid code: ask the person to allow or refuse.
-    if (!isDecision)
+    // A valid code and no decision yet: ask the person to allow or refuse.
+    if (string.IsNullOrEmpty(decision))
     {
         var deviceName = clientsById.TryGetValue(deviceClientId, out var deviceClient) ? deviceClient.DisplayName : deviceClientId;
-        return Results.Content(ConsentPage.Render(request.UserCode!, deviceName, deviceAuthentication.Principal!.GetScopes()), "text/html");
+        var antiforgeryToken = httpContext.RequestServices.GetRequiredService<IAntiforgery>().GetAndStoreTokens(httpContext).RequestToken!;
+        return Results.Content(ConsentPage.Render(request.UserCode!, deviceName, deviceAuthentication.Principal!.GetScopes(), antiforgeryToken), "text/html; charset=utf-8");
     }
 
+    if (!await httpContext.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(httpContext) || decision is not ("allow" or "deny"))
+        return Results.Text("This approval request is not valid. Go back to the device and start again.", statusCode: StatusCodes.Status400BadRequest);
+
     // The person pressed Cancel: the device's next poll answers access_denied.
-    if (httpContext.Request.Query["decision"] == "deny")
+    if (decision == "deny")
         return Results.Forbid(DeclineProperties("The user refused to let the device sign in."), [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
 
     var identity = new ClaimsIdentity(
@@ -458,12 +481,7 @@ app.Logger.LogInformation(
 
 app.Run();
 
-/// <summary>
-/// Overrides the access token lifetime for a specific client's issued tokens, when that
-/// client's scenario set one (e.g. cc-expired-tokens' 1 second), independent of every other
-/// client's tokens on this same running server. No-op when the client has no override — those
-/// tokens just use the server-wide default set via options.SetAccessTokenLifetime above.
-/// </summary>
+/// <summary>True for a client whose sign-in page offers a Cancel button.</summary>
 bool OffersDecline(string? clientId) =>
     clientId is not null && clientsById.TryGetValue(clientId, out var c) && c.OfferDecline;
 
@@ -490,6 +508,12 @@ void ApplyOtherLifetimeOverrides(ClaimsIdentity identity, string? clientId)
         identity.SetRefreshTokenLifetime(refresh);
 }
 
+/// <summary>
+/// Overrides the access token lifetime for a specific client's issued tokens, when that
+/// client's scenario set one (e.g. cc-expired-tokens' 1 second), independent of every other
+/// client's tokens on this same running server. No-op when the client has no override — those
+/// tokens just use the server-wide default set via options.SetAccessTokenLifetime above.
+/// </summary>
 void ApplyAccessTokenLifetimeOverride(ClaimsIdentity identity, string? clientId)
 {
     if (clientId is not null
@@ -553,7 +577,7 @@ static async Task SeedAllScenariosAsync(WebApplication app, IReadOnlyList<Scenar
                     descriptor.Permissions.Add(OpenIddictConstants.Permissions.GrantTypes.RefreshToken);
                     break;
                 case "device_code":
-                    descriptor.Permissions.Add(OpenIddictConstants.Permissions.Endpoints.Device);
+                    descriptor.Permissions.Add(OpenIddictConstants.Permissions.Endpoints.DeviceAuthorization);
                     descriptor.Permissions.Add(OpenIddictConstants.Permissions.GrantTypes.DeviceCode);
                     break;
                 case "password":

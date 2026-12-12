@@ -51,7 +51,7 @@ The code the guides show is in [`samples/`](samples), as projects that run: an O
 
 Known issues, most important first:
 
-- **The app and bundled test server are on .NET 8**, which is no longer supported. The guide samples are on .NET 10.
+- **The app is on .NET 8 and Windows App SDK 1.6**, which are no longer supported. The bundled test server and the guide samples are on .NET 10.
 - **The test server returns `name` and `email` without the `profile` or `email` scopes.** A real provider wouldn't, so don't rely on it there.
 - **Introspection guidance is incomplete.** An `active` token still needs its audience and scope checked.
 - **No summary of the steps.** The "In your app" notes are spread over the step cards, with no single copy that uses your values.
@@ -108,7 +108,7 @@ Logs (`aevumlux-{date}.log`) live at `%LOCALAPPDATA%\AevumLux\Logs\` — daily r
 
 - Windows 10 version 1809 or later (Windows 11 recommended)
 - Visual Studio 2022 17.8+ with the **Windows application development** workload
-- .NET 8 SDK
+- .NET 8 SDK (the app) and .NET 10 SDK (the test server, when building from source)
 - Windows App SDK 1.6
 
 ### Build and run

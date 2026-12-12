@@ -68,7 +68,7 @@ Machine-to-machine authentication — no user, no browser. A backend service or 
 
 The flow used when a real person is present: a user signs in through a browser, consents, and the app receives a short-lived authorization code it exchanges for tokens. PKCE (Proof Key for Code Exchange) adds a app-generated secret (the code_verifier) that only the app that started the flow knows, so a stolen authorization code alone can't be redeemed by someone else. Typical real-world use: any app with a login screen — web app, desktop app, mobile app.
 
-This test IdP has no real user store or consent screen, but it does show a real login page in the browser popup — you have to actually type in the test credentials below and submit, so the "user authenticates" step is a real step you go through, not an instant invisible auto-sign-in.
+This test IdP has no real user store, and only the device flow has an approval screen, but it does show a real login page in the browser popup — you have to actually type in the test credentials below and submit, so the "user authenticates" step is a real step you go through, not an instant invisible auto-sign-in.
 
 ## ac-happy-path
 

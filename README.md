@@ -17,11 +17,11 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 | Token Validator | Signature (RSA and ECDSA), expiry, issuer and audience, each reported on its own, including "not checked". A second tab shows the provider's signing keys and raw JWKS, highlighting the key that signed the token |
 | Token Actions | Ask the provider about a token: UserInfo, introspection and revocation, with the request, response and what your own app should do |
 | Token Diff | Side-by-side diff of two tokens' claims |
-| Flow Simulator | Authorization Code + PKCE (public or confidential), Client Credentials, Device Code, Refresh Token, and the deprecated Implicit and Password flows, shown request by request with an "In your app" note for each step and a copyable `curl.exe` command. ID tokens are validated, a provider's refusal is shown in its own words, and steps that couldn't be observed in the sign-in window say so |
+| Flow Simulator | Authorization Code + PKCE (public or confidential), Client Credentials, Device Code, Refresh Token, and the deprecated Implicit and Password flows, shown request by request with an "In your app" note for each step and a copyable `curl.exe` command, and a tile for every token a run returns (access, ID and refresh). ID tokens are validated, a provider's refusal is shown in its own words, and steps that couldn't be observed in the sign-in window say so |
 | Providers | Save a provider's issuer, JWKS URI, client ID, redirect URI, scope and extra parameters. Client secrets are never saved |
 | Session History | What you typed and what you got back; cleared on close |
-| Flow Explanations | Which flow to use, a Terms tab with the words the guides use and where each is set up, then a guide per flow for building it yourself: identity server, API and client in C# or TypeScript, with what you should see at each step and what to check when it fails. Implicit and Password explain how to move away |
-| Settings | Show or hide the explanations (on by default), run the bundled test identity server, open the log folder, set the log level and delete your data |
+| Flow Explanations | Which flow to use, a Terms tab with the words the guides use and where each is set up, then a guide per flow for building it yourself: identity server, API and client in C# or TypeScript, with a diagram of the flow, what you should see at each step and what to check when it fails. Implicit and Password explain how to move away |
+| Settings | Show or hide the explanations (on by default), run the bundled test identity server, open the log folder, set the log level, delete your data and see the app's version |
 
 ### Provider-specific parameters
 
@@ -57,7 +57,7 @@ Known issues, most important first:
 - **No summary of the steps.** The "In your app" notes are spread over the step cards, with no single copy that uses your values.
 - **Some provider errors only show in the sign-in window:** an error page sent with status 200, reached through a redirect, or shown after the login form is submitted.
 
-Planned, not started: a sign-out flow, calling your API with a token, scenarios for a declined sign-in and an expired device code, and the system browser as a sign-in option.
+Planned, not started: a sign-out flow, calling your API with a token, and the system browser as a sign-in option.
 
 ---
 
@@ -130,7 +130,7 @@ Flow Simulator needs a running OAuth/OIDC server to actually call. This repo inc
 - On first run, AevumLux automatically publishes `AevumLux.TestIdentityServer` as a self-contained executable into a `TestIdp\` folder next to its own `.exe` — no manual `dotnet run`, no second terminal.
 - In **Settings**, with **Show flow explanations** on (the default), there is a **Test Identity Provider** section — a status indicator, Start/Stop buttons, the local URL it's running on, and a live console log.
 - If you try to run a Flow Simulator scenario against the local test IdP while it's stopped, you'll get an inline prompt to start it instead of a raw connection error.
-- If you change `AevumLux.TestIdentityServer`'s code, run `republish-testidp.bat` in the repo root to overwrite the published copy the app is using — the app only auto-publishes when the executable there is missing, so it won't pick up code changes on its own after the first run.
+- If you change `AevumLux.TestIdentityServer`'s code, run `republish-testidp.bat` in the repo root to overwrite the published copy the app is using — the app only auto-publishes when the executable there is missing, so it won't pick up code changes on its own after the first run. Stop the test server first: the script empties the folder before publishing, so files from an older version can't be left mixed in.
 
 `AevumLux.TestIdentityServer` itself remains fully independent — it can still be built and run on its own from Visual Studio or `dotnet run`, with no dependency on the main app. See `AevumLux.TestIdentityServer/SETUP.md` for setup details and `SCENARIOS.md` for what each seeded scenario demonstrates.
 

@@ -90,11 +90,12 @@ Planned, not started: a sign-out flow, calling your API with a token, and the sy
 
 ## Architecture
 
-Four projects, three of them in one solution (the installer is separate, see below):
+Five projects, four of them in one solution (the installer is separate, see below):
 
 - **AevumLux** — the WinUI 3 desktop app. Strict MVVM: Views are XAML only, all logic lives in ViewModels.
 - **AevumLux.Core** — class library with zero UI dependency. All business logic, services, models and repositories live here, injected through interfaces via `Microsoft.Extensions.DependencyInjection`.
 - **AevumLux.TestIdentityServer** — a small, self-hosted OpenIddict-based OAuth/OIDC server used to drive Flow Simulator's live testing. Runs standalone; see its own `SETUP.md`/`SCENARIOS.md`.
+- **AevumLux.Tests** — xUnit unit tests for the Core logic (token validation, the token and number helpers), with no network and no UI.
 - **AevumLux.Installer** — a WiX Toolset project that packages AevumLux and the published TestIdentityServer into one self-contained MSI installer. Lives outside the `.sln` (a different toolchain, not something you build/debug day to day) — see "Building the installer" below.
 
 App data (`aevumlux.db`, `settings.json`, and the sign-in window's `WebView2` folder) lives at `%LOCALAPPDATA%\AevumLux\` — the app is unpackaged, so no MSIX/`ApplicationData` persistence is used.
@@ -123,6 +124,8 @@ cd AevumLux
 ```
 
 Discovery Explorer, JWT Decoder, Token Validator, Token Actions and Token Diff work against any standards-compliant provider without further setup.
+
+To run the unit tests (token validation, expiry and audience checks, the helpers that read pasted tokens and odd provider values): `dotnet test AevumLux.Tests`.
 
 ### Trying Flow Simulator
 

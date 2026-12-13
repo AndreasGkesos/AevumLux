@@ -11,7 +11,7 @@ public static class TokenShape
     {
         var text = (pasted ?? string.Empty).Trim().Trim('"', '\'', '\u201C', '\u201D', '`').Trim();
         if (text.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase))
-            text = text["Authorization:".Length..].Trim();
+            text = text["Authorization:".Length..].Trim().Trim('"', '\'', '\u201C', '\u201D', '`').Trim();
         if (text.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             text = text["Bearer ".Length..].Trim();
         return text.Trim().Trim('"', '\'', '\u201C', '\u201D', '`').Trim();

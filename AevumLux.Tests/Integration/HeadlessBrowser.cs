@@ -1,0 +1,68 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using AevumLux.Core.Models;
+using AevumLux.Core.Services.Interfaces;
+
+namespace AevumLux.Tests.Integration;
+
+/// <summary>
+/// Stands in for the sign-in popup: it does what a person would do on the test server's pages (sign in
+/// with the test credentials, press Allow), over plain HTTP, and reports back the way the real popup does.
+/// </summary>
+public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHandler
+{
+    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() });
+
+    // In a query string, + stands for a space.
+    private static string Decode(string text) => Uri.UnescapeDataString(text.Replace('+', ' '));
+
+    /// <summary>The code the person types on the verification page. The device flow shows it on screen, not in the address.</summary>
+    public string? UserCode { get; set; }
+
+    /// <summary>Set to refuse to sign in, as a person pressing Cancel would.</summary>
+    public bool Decline { get; set; }
+
+    public async Task<Uri> CaptureRedirectAsync(
+        Uri authorizeUrl, string redirectUri,
+        Action<HttpRequestDetail>? onLoginSubmitted = null, Action? onPageShown = null,
+        Action<int>? onAuthorizeResponse = null, Action<string>? onPageFailed = null,
+        CancellationToken cancellationToken = default)
+    {
+        var page = await _http.GetAsync(authorizeUrl, cancellationToken);
+        onAuthorizeResponse?.Invoke((int)page.StatusCode);
+        if (!page.IsSuccessStatusCode)
+            throw new AuthorizeRequestRejectedException((int)page.StatusCode, await page.Content.ReadAsStringAsync(cancellationToken));
+
+        onPageShown?.Invoke();
+
+        // The login form posts the whole authorize request back, plus the credentials.
+        var form = authorizeUrl.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Split('=', 2))
+            .ToDictionary(p => Decode(p[0]), p => Decode(p.Length > 1 ? p[1] : ""));
+        form["username"] = "test-user";
+        form["password"] = "test-password";
+        if (Decline)
+            form["decline"] = "1";
+
+        onLoginSubmitted?.Invoke(new HttpRequestDetail { Method = "POST", Url = authorizeUrl.ToString(), Body = string.Join("&", form.Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value)}")) });
+        var response = await _http.PostAsync(authorizeUrl, new FormUrlEncodedContent(form), cancellationToken);
+        return response.Headers.Location ?? throw new InvalidOperationException($"The server did not redirect (HTTP {(int)response.StatusCode}).");
+    }
+
+    /// <summary>The device flow: someone opens the verification page on another device, signs in, and presses Allow.</summary>
+    public async Task ShowInteractivePageAsync(Uri url, CancellationToken cancellationToken = default)
+    {
+        var userCode = UserCode ?? throw new InvalidOperationException("The test did not read the user code from the step.");
+        var login = await _http.PostAsync($"{baseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["username"] = "test-user", ["password"] = "test-password", ["user_code"] = userCode,
+        }), cancellationToken);
+        var page = await (await _http.GetAsync(new Uri(new Uri(baseUrl), login.Headers.Location!), cancellationToken)).Content.ReadAsStringAsync(cancellationToken);
+        var token = Regex.Match(page, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+
+        await _http.PostAsync($"{baseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["user_code"] = userCode, ["decision"] = Decline ? "deny" : "allow", ["__RequestVerificationToken"] = token,
+        }), cancellationToken);
+    }
+}

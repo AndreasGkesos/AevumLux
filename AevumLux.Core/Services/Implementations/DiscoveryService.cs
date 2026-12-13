@@ -29,6 +29,7 @@ public sealed class DiscoveryService : IDiscoveryService
         CancellationToken cancellationToken = default)
     {
         Guard.AgainstNullOrWhiteSpace(issuerUrl, nameof(issuerUrl));
+        issuerUrl = issuerUrl.Trim();   // spaces or a line break often come along with a pasted address
 
         if (!Uri.TryCreate(issuerUrl.Trim(), UriKind.Absolute, out var issuerUri) || issuerUri.Scheme is not ("https" or "http"))
             throw new HttpRequestException($"'{issuerUrl.Trim()}' is not a full address. Start the issuer with https://, for example https://login.example.com (http:// is fine for a server on this computer).");

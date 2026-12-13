@@ -1,0 +1,236 @@
+using AevumLux.Core.Models;
+using AevumLux.Core.Services.Implementations;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit.Abstractions;
+
+namespace AevumLux.Tests.Integration;
+
+[Collection(TestIdpCollection.Name)]
+public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
+{
+    private readonly HttpClient _http = new();
+
+    private async Task<(OidcProvider Provider, DiscoveryDocument Discovery)> ProviderAsync(string clientId, string scopes, string redirectUri = "http://localhost:7890/callback")
+    {
+        var discovery = await new DiscoveryService(_http, NullLogger<DiscoveryService>.Instance).FetchDiscoveryDocumentAsync(idp.BaseUrl);
+        return (new OidcProvider { Name = clientId, IssuerUrl = idp.BaseUrl, ClientId = clientId, Scopes = scopes, RedirectUri = redirectUri }, discovery);
+    }
+
+    private FlowSimulatorService Simulator(HeadlessBrowser? browser = null) =>
+        new(_http, browser ?? new HeadlessBrowser(idp.BaseUrl), new TokenValidationService(_http, NullLogger<TokenValidationService>.Instance));
+
+    /// <summary>The steps as the screen ends up showing them: the last version of each step.</summary>
+    private async Task<List<FlowStep>> RunAsync(IAsyncEnumerable<FlowStep> flow, HeadlessBrowser? browser = null)
+    {
+        var steps = new SortedDictionary<int, FlowStep>();
+        await foreach (var step in flow)
+        {
+            steps[step.StepNumber] = step;
+            // The device flow tells the person which code to type; the test reads it the same way.
+            var code = System.Text.RegularExpressions.Regex.Match(step.Explanation, @"type in this one: ([A-Za-z0-9-]+)");
+            if (browser is not null && code.Success)
+                browser.UserCode = code.Groups[1].Value;
+        }
+        foreach (var s in steps.Values)   // shown only when a test fails
+            output.WriteLine($"{s.StepNumber} [{s.Status}] {s.Title} | err={s.Error?.ErrorCode} {s.Error?.PlainEnglishExplanation}");
+        return [.. steps.Values];
+    }
+
+    private static FlowStep First(List<FlowStep> steps, FlowStepStatus status) => steps.First(x => x.Status == status);
+
+    // ---- Client Credentials
+
+    [Fact(Timeout = 30000)]
+    public async Task Client_credentials_runs_to_the_end_and_shows_the_token_response()
+    {
+        var (provider, discovery) = await ProviderAsync("cc-happy-path", "api");
+
+        var steps = await RunAsync(Simulator().SimulateClientCredentialsAsync(provider, discovery, "happy-path-secret"));
+
+        Assert.All(steps, x => Assert.Equal(FlowStepStatus.Success, x.Status));
+        Assert.Contains("client_credentials", steps[0].Request!.Body);
+        Assert.Equal(200, steps[^1].Response!.StatusCode);
+        Assert.Contains("access_token", steps[^1].Response!.Body);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task A_wrong_client_secret_is_reported_as_invalid_client_with_advice()
+    {
+        var (provider, discovery) = await ProviderAsync("cc-wrong-secret", "api");
+
+        var steps = await RunAsync(Simulator().SimulateClientCredentialsAsync(provider, discovery, "wrong-secret-on-purpose"));
+
+        var failed = First(steps, FlowStepStatus.Failed);
+        Assert.Equal("invalid_client", failed.Error!.ErrorCode);
+        Assert.NotEmpty(failed.Error.PlainEnglishExplanation);
+        Assert.NotEmpty(failed.Error.ActionableFix);
+    }
+
+    // ---- Authorization Code + PKCE
+
+    [Fact(Timeout = 30000)]
+    public async Task Authorization_code_runs_to_the_end_and_validates_the_ID_token()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-happy-path", "openid api offline_access");
+
+        var steps = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        Assert.All(steps, x => Assert.Equal(FlowStepStatus.Success, x.Status));
+        var authorize = steps[0].Request!.Url;
+        Assert.Contains("code_challenge_method=S256", authorize);
+        Assert.Contains("state=", authorize);
+        Assert.Contains("nonce=", authorize);   // asked for openid, so the ID token is bound to this login
+        Assert.Contains("code_verifier=", steps.Single(x => x.Request?.Url.EndsWith("/connect/token") == true).Request!.Body);
+        Assert.Contains(steps, x => x.Title == "Client validates the ID token");
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task Without_openid_there_is_no_nonce_and_no_ID_token_to_validate()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-happy-path", "api");
+
+        var steps = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        Assert.DoesNotContain("nonce=", steps[0].Request!.Url);
+        Assert.DoesNotContain(steps, x => x.Title == "Client validates the ID token");
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task Pressing_Cancel_ends_the_flow_with_access_denied()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-user-declines", "openid api");
+        var browser = new HeadlessBrowser(idp.BaseUrl) { Decline = true };
+
+        var steps = await RunAsync(Simulator(browser).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        Assert.Equal("access_denied", First(steps, FlowStepStatus.Failed).Error!.ErrorCode);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task A_redirect_URI_the_server_does_not_know_fails_the_first_step()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-wrong-redirect", "api");   // registered for :9999 only
+
+        var steps = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        Assert.Single(steps);
+        Assert.Equal("authorize_request_rejected", steps[0].Error!.ErrorCode);
+        Assert.Equal(400, steps[0].Response!.StatusCode);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task A_confidential_client_with_its_secret_succeeds_and_without_it_fails()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-confidential", "api");
+
+        var withSecret = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, "confidential-secret"));
+        var withoutSecret = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        Assert.All(withSecret, x => Assert.Equal(FlowStepStatus.Success, x.Status));
+        Assert.Equal("invalid_client", First(withoutSecret, FlowStepStatus.Failed).Error!.ErrorCode);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task An_ID_token_for_another_audience_fails_the_ID_token_check()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-wrong-audience", "openid api");
+
+        var steps = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        Assert.Equal("Client validates the ID token", First(steps, FlowStepStatus.Failed).Title);
+    }
+
+    // ---- Refresh Token
+
+    [Fact(Timeout = 30000)]
+    public async Task A_refresh_token_from_a_sign_in_gets_new_tokens()
+    {
+        var refreshToken = await GetRefreshTokenAsync("ac-happy-path");
+        var (provider, discovery) = await ProviderAsync("ac-happy-path", "api offline_access");
+
+        var steps = await RunAsync(Simulator().SimulateRefreshTokenAsync(provider, discovery, refreshToken, ""));
+
+        Assert.All(steps, x => Assert.Equal(FlowStepStatus.Success, x.Status));
+        Assert.Contains("refresh_token=", steps[0].Request!.Body);
+        Assert.Contains("access_token", steps[^1].Response!.Body);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task An_expired_refresh_token_is_reported_as_invalid_grant()
+    {
+        var refreshToken = await GetRefreshTokenAsync("rt-expired");
+        var (provider, discovery) = await ProviderAsync("rt-expired", "api offline_access");
+
+        var steps = await RunAsync(Simulator().SimulateRefreshTokenAsync(provider, discovery, refreshToken, ""));
+
+        Assert.Equal("invalid_grant", First(steps, FlowStepStatus.Failed).Error!.ErrorCode);
+    }
+
+    private async Task<string> GetRefreshTokenAsync(string clientId)
+    {
+        var client = new IdpClient(idp.BaseUrl);
+        var (verifier, code) = await client.GetCodeAsync(clientId, "api offline_access");
+        var (_, tokens) = await client.ExchangeCodeAsync(clientId, code, verifier);
+        return tokens.GetProperty("refresh_token").GetString()!;
+    }
+
+    // ---- Device Code
+
+    [Fact(Timeout = 40000)]
+    public async Task Device_code_waits_for_the_approval_then_gets_tokens()
+    {
+        var (provider, discovery) = await ProviderAsync("dc-happy-path", "api");
+        var browser = new HeadlessBrowser(idp.BaseUrl);
+
+        var steps = await RunAsync(Simulator(browser).SimulateDeviceCodeAsync(provider, discovery, ""), browser);
+
+        Assert.All(steps, x => Assert.Equal(FlowStepStatus.Success, x.Status));
+        Assert.Contains("access_token", steps[^1].Response!.Body);
+    }
+
+    [Fact(Timeout = 40000)]
+    public async Task Denying_on_the_verification_page_ends_the_device_flow_with_access_denied()
+    {
+        var (provider, discovery) = await ProviderAsync("dc-denied", "api");
+        var browser = new HeadlessBrowser(idp.BaseUrl) { Decline = true };
+
+        var steps = await RunAsync(Simulator(browser).SimulateDeviceCodeAsync(provider, discovery, ""), browser);
+
+        Assert.Equal("access_denied", First(steps, FlowStepStatus.Failed).Error!.ErrorCode);
+    }
+
+    // ---- Implicit and Password: the deprecated flows run, and say they are deprecated
+
+    [Fact(Timeout = 30000)]
+    public async Task The_implicit_flow_runs_and_carries_a_deprecation_warning()
+    {
+        var (provider, discovery) = await ProviderAsync("implicit-happy-path", "api");
+
+        var steps = await RunAsync(Simulator().SimulateImplicitAsync(provider, discovery));
+
+        Assert.All(steps, x => Assert.Equal(FlowStepStatus.Success, x.Status));
+        Assert.Contains(steps, x => !string.IsNullOrEmpty(x.DeprecationWarning));
+        Assert.Contains("response_type=token", steps[0].Request!.Url);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task The_password_flow_runs_and_carries_a_deprecation_warning()
+    {
+        var (provider, discovery) = await ProviderAsync("ropc-happy-path", "api");
+
+        var steps = await RunAsync(Simulator().SimulateResourceOwnerPasswordAsync(provider, discovery, "test-user", "test-password", "ropc-happy-path-secret"));
+
+        Assert.All(steps, x => Assert.Equal(FlowStepStatus.Success, x.Status));
+        Assert.Contains(steps, x => !string.IsNullOrEmpty(x.DeprecationWarning));
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task A_wrong_password_is_reported_as_invalid_grant()
+    {
+        var (provider, discovery) = await ProviderAsync("ropc-happy-path", "api");
+
+        var steps = await RunAsync(Simulator().SimulateResourceOwnerPasswordAsync(provider, discovery, "test-user", "wrong", "ropc-happy-path-secret"));
+
+        Assert.Equal("invalid_grant", First(steps, FlowStepStatus.Failed).Error!.ErrorCode);
+    }
+}

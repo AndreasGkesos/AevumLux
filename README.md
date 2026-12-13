@@ -22,7 +22,7 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 | Session History | What you typed and what you got back; cleared on close |
 | Flow Guides | Which flow to use, then a guide per flow for building it yourself: identity server, API and client in C# or TypeScript, with a diagram of the flow, what you should see at each step and what to check when it fails. Implicit and Password explain how to move away |
 | Concepts & Guides | What is not a flow but every real app needs. Terms: the words the guides use and where each is set up. Scopes, APIs and clients: how they fit together, with a worked example of two APIs. Sign-up and sign-out: creating an account with the best practices (hashed passwords, long-not-complex rules, email confirmation, the same answer for known and unknown addresses, rate limits) and ending both the app's and the server's session. Protect your API: a JwtBearer setup with scope, role and per-object checks, a middleware and a client that calls the API |
-| Settings | Show or hide the explanations (on by default), run the bundled test identity server, open the log folder, set the log level, delete your data and see the app's version |
+| Settings | Show or hide the guides and flow explanations (on by default), run the bundled test identity server, open the log folder, set the log level, delete your data and see the app's version |
 
 ### Provider-specific parameters
 
@@ -128,6 +128,7 @@ Discovery Explorer, JWT Decoder, Token Validator, Token Actions and Token Diff w
 
 Flow Simulator needs a running OAuth/OIDC server to actually call. This repo includes one for exactly that — `AevumLux.TestIdentityServer`, a small self-hosted OpenIddict-based server with eighteen pre-seeded test scenarios (happy paths, common mistakes, a provider error page, an ID token that must be rejected, a user who cancels, Entra-style `scp` and `roles` claims, a narrower scope than asked for, and expired codes and tokens). Picking one selects its flow; client secrets and test users are listed in `SCENARIOS.md`. The main app manages it for you:
 
+- Each scenario client behaves like a separate provider: it can ask only for the scopes registered for it, and anything else is refused. `AevumLux.TestIdentityServer/SCENARIOS.md` lists them.
 - On first run, AevumLux automatically publishes `AevumLux.TestIdentityServer` as a self-contained executable into a `TestIdp\` folder next to its own `.exe` — no manual `dotnet run`, no second terminal.
 - In **Settings**, with **Show guides and flow explanations** on (the default), there is a **Test Identity Provider** section — a status indicator, Start/Stop buttons, the local URL it's running on, and a live console log.
 - If you try to run a Flow Simulator scenario against the local test IdP while it's stopped, you'll get an inline prompt to start it instead of a raw connection error.

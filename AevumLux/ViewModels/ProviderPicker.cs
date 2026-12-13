@@ -50,6 +50,30 @@ public sealed class ProviderPicker
     }
 
     /// <summary>
+    /// The issuer and keys address to fill in for a provider. The issuer is the one the provider's own
+    /// discovery document gives (tokens carry exactly that, trailing slash included); the saved
+    /// address is only used when discovery can't be read and a keys address is saved.
+    /// </summary>
+    public async Task<(string Issuer, string JwksUri)> ResolveAsync(OidcProvider provider, CancellationToken cancellationToken = default)
+    {
+        DiscoveryDocument? doc = null;
+        try
+        {
+            doc = await _discoveryService.FetchDiscoveryDocumentAsync(provider.IssuerUrl, cancellationToken);
+        }
+        catch (HttpRequestException) when (!string.IsNullOrWhiteSpace(provider.JwksUri))
+        {
+            // The saved keys address is enough to go on.
+        }
+
+        var issuer = !string.IsNullOrWhiteSpace(doc?.Issuer) ? doc!.Issuer : provider.IssuerUrl;
+        var jwks = !string.IsNullOrWhiteSpace(provider.JwksUri) ? provider.JwksUri : doc?.JwksUri;
+        return string.IsNullOrWhiteSpace(jwks)
+            ? throw new InvalidOperationException("The provider's discovery document has no jwks_uri.")
+            : (issuer, jwks);
+    }
+
+    /// <summary>
     /// Returns the provider's JWKS URI, falling back to the one in its discovery document when the
     /// saved provider doesn't store one. Throws if neither source yields a value.
     /// </summary>

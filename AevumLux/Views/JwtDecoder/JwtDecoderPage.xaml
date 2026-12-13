@@ -29,6 +29,7 @@
             </Grid.ColumnDefinitions>
 
             <TextBox
+                AutomationProperties.Name="Token"
                 Grid.Column="0"
                 Text="{x:Bind ViewModel.RawToken, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 PlaceholderText="Paste your JWT here (eyJ…)"
@@ -277,6 +278,7 @@
                                             Opacity="0.6"
                                             VerticalAlignment="Center" />
                                         <Button
+                AutomationProperties.Name="Copy the raw JSON"
                                             HorizontalAlignment="Right"
                                             Click="CopyRawJson_Click"
                                             ToolTipService.ToolTip="Copy to clipboard"

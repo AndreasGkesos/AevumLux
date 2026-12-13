@@ -154,6 +154,31 @@ builder.Services.AddOpenIddict()
             })
             .SetOrder(OpenIddictServerHandlers.GenerateDeviceCode.Descriptor.Order - 1));
 
+        // A client may only ask for the scopes its scenario lists. OpenIddict already holds a client to its
+        // listed scopes, except openid and offline_access, which it lets any client ask for. Those two are
+        // held to the list here too, so each client behaves as a provider with only its own set-up.
+        void RejectUnlistedScopes(OpenIddictRequest? request, Action<string, string> reject)
+        {
+            if (request?.ClientId is not { } clientId || !clientsById.TryGetValue(clientId, out var client))
+                return;
+
+            var unlisted = request.GetScopes()
+                .FirstOrDefault(scope => scope is Scopes.OpenId or Scopes.OfflineAccess && !client.AllowedScopes.Contains(scope));
+            if (unlisted is not null)
+                reject(Errors.InvalidScope, $"The client '{clientId}' is not allowed to use the '{unlisted}' scope.");
+        }
+
+        const int AfterOpenIddictChecks = 10_000_000;
+        options.AddEventHandler<OpenIddictServerEvents.ValidateAuthorizationRequestContext>(handler => handler
+            .UseInlineHandler(context => { RejectUnlistedScopes(context.Request, (e, d) => context.Reject(e, d)); return default; })
+            .SetOrder(AfterOpenIddictChecks));
+        options.AddEventHandler<OpenIddictServerEvents.ValidateTokenRequestContext>(handler => handler
+            .UseInlineHandler(context => { RejectUnlistedScopes(context.Request, (e, d) => context.Reject(e, d)); return default; })
+            .SetOrder(AfterOpenIddictChecks));
+        options.AddEventHandler<OpenIddictServerEvents.ValidateDeviceAuthorizationRequestContext>(handler => handler
+            .UseInlineHandler(context => { RejectUnlistedScopes(context.Request, (e, d) => context.Reject(e, d)); return default; })
+            .SetOrder(AfterOpenIddictChecks));
+
         // Server-wide default (15 minutes) — individual clients can override this on their own
         // issued tokens via ClaimsIdentity.SetAccessTokenLifetime at sign-in time (see
         // ApplyAccessTokenLifetimeOverride below), which is what lets cc-expired-tokens get a

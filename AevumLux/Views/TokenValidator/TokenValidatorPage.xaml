@@ -48,6 +48,7 @@
             </ComboBox>
 
             <TextBox
+                AutomationProperties.Name="Token"
                 Grid.Row="1" Grid.Column="0"
                 Text="{x:Bind ViewModel.RawToken, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 PlaceholderText="Paste your JWT here (eyJ…)"
@@ -69,15 +70,18 @@
 
             <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
                 <TextBox
+                AutomationProperties.Name="Keys address (JWKS URI)"
                     Text="{x:Bind ViewModel.JwksUri, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     PlaceholderText="JWKS URI (e.g. https://issuer/.well-known/jwks.json)"
                     LostFocus="KeyInput_LostFocus"
                     Width="320" />
                 <TextBox
+                AutomationProperties.Name="Expected issuer"
                     Text="{x:Bind ViewModel.ExpectedIssuer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     PlaceholderText="Expected issuer (iss)"
                     Width="240" />
                 <TextBox
+                AutomationProperties.Name="Expected audience"
                     Text="{x:Bind ViewModel.ExpectedAudience, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     PlaceholderText="Expected audience (aud) — optional"
                     Width="240" />
@@ -365,7 +369,8 @@
                                 <StackPanel Spacing="8">
                                     <Grid>
                                         <TextBlock Text="Raw JSON" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" VerticalAlignment="Center" />
-                                        <Button HorizontalAlignment="Right" Click="CopyJwks_Click" ToolTipService.ToolTip="Copy to clipboard" Padding="6">
+                                        <Button
+                AutomationProperties.Name="Copy the keys JSON" HorizontalAlignment="Right" Click="CopyJwks_Click" ToolTipService.ToolTip="Copy to clipboard" Padding="6">
                                             <FontIcon Glyph="&#xE8C8;" FontSize="14" />
                                         </Button>
                                     </Grid>

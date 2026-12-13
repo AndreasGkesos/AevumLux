@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using AevumLux.Core.Helpers;
 using AevumLux.Core.Models;
 using AevumLux.Core.Services.Implementations;
 using AevumLux.Core.Services.Interfaces;
@@ -83,7 +84,7 @@ public sealed partial class JwtDecoderViewModel : ObservableObject
         HeaderClaims.Clear();
         PayloadClaims.Clear();
 
-        var token = RawToken.Trim();
+        var token = TokenShape.Clean(RawToken);
         var title = "JWT decode failed";
         object? result = null;
 

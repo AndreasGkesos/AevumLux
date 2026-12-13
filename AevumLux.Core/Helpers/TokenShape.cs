@@ -3,6 +3,20 @@ namespace AevumLux.Core.Helpers;
 /// <summary>Says why a token that isn't a signed JWT can't be read, from its number of segments.</summary>
 public static class TokenShape
 {
+    /// <summary>
+    /// What was pasted, reduced to the token: no spaces or line breaks around it, no quotes, and no
+    /// "Bearer " (or "Authorization: Bearer ") copied from a request header.
+    /// </summary>
+    public static string Clean(string? pasted)
+    {
+        var text = (pasted ?? string.Empty).Trim().Trim('"', '\'', '\u201C', '\u201D', '`').Trim();
+        if (text.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase))
+            text = text["Authorization:".Length..].Trim();
+        if (text.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            text = text["Bearer ".Length..].Trim();
+        return text.Trim().Trim('"', '\'', '\u201C', '\u201D', '`').Trim();
+    }
+
     /// <summary>Null for a token with the three segments of a signed JWT.</summary>
     public static string? Problem(string rawToken) => rawToken.Trim().Split('.').Length switch
     {

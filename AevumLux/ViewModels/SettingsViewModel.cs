@@ -27,6 +27,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private TestIdpStatus _testIdpStatus;
 
+    /// <summary>Why the test server failed, shown under its status. Empty when there is nothing to say.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTestIdpFailureReason))]
+    private string _testIdpFailureReason = string.Empty;
+
+    public bool HasTestIdpFailureReason => TestIdpFailureReason.Length > 0;
+
     public ObservableCollection<string> TestIdpLog { get; } = [];
 
     public string TestIdpExecutablePath => _testIdp.ExecutablePath;
@@ -114,6 +121,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnTestIdpStatusChanged(TestIdpStatus value)
     {
+        TestIdpFailureReason = value == TestIdpStatus.Failed ? _testIdp.FailureReason ?? string.Empty : string.Empty;
         StartTestIdpCommand.NotifyCanExecuteChanged();
         StopTestIdpCommand.NotifyCanExecuteChanged();
     }

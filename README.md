@@ -89,7 +89,7 @@ Planned, not started: a sign-out flow, calling your API with a token, and the sy
 
 ## Architecture
 
-Three projects in one solution:
+Four projects, three of them in one solution (the installer is separate, see below):
 
 - **AevumLux** — the WinUI 3 desktop app. Strict MVVM: Views are XAML only, all logic lives in ViewModels.
 - **AevumLux.Core** — class library with zero UI dependency. All business logic, services, models and repositories live here, injected through interfaces via `Microsoft.Extensions.DependencyInjection`.

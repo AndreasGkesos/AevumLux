@@ -144,6 +144,12 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
             return;
         }
 
+        if (CheckAddresses() is { } addressProblem)
+        {
+            ErrorMessage = addressProblem;
+            return;
+        }
+
         try
         {
             var existing = EditingId is not null
@@ -178,6 +184,28 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
             ErrorMessage = $"Could not save provider.\n\nDetail: {ex.Message}";
             _logger.LogError(ex, "Provider save failed. Name={Name}", EditorName);
         }
+    }
+
+    /// <summary>A message for the first address that isn't a full http(s) address, or null when all are fine.</summary>
+    private string? CheckAddresses()
+    {
+        var addresses = new (string Label, string Value, bool WebOnly)[]
+        {
+            ("Issuer URL", EditorIssuerUrl, true),
+            ("JWKS URI", EditorJwksUri, true),
+            // A desktop or mobile app may use its own scheme, like myapp://callback.
+            ("Redirect URI", EditorRedirectUri, false),
+        };
+
+        foreach (var (label, value, webOnly) in addresses)
+        {
+            var text = value.Trim();
+            if (text.Length == 0) continue;
+            if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || (webOnly && uri.Scheme is not ("https" or "http")))
+                return $"{label} '{text}' is not a full address. Start it with https:// (http:// is fine for a server on this computer), for example https://login.example.com.";
+        }
+
+        return null;
     }
 
     private bool CanSave() => !string.IsNullOrWhiteSpace(EditorName) && !string.IsNullOrWhiteSpace(EditorIssuerUrl);

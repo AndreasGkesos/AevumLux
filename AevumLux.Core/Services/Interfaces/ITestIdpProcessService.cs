@@ -44,6 +44,9 @@ public interface ITestIdpProcessService : IDisposable
     /// <summary>Current lifecycle state.</summary>
     TestIdpStatus Status { get; }
 
+    /// <summary>Why the last start failed or the server stopped, in words for the user. Null when there is nothing to say.</summary>
+    string? FailureReason { get; }
+
     /// <summary>The local URL the IdP listens on once running (e.g. http://localhost:7087).</summary>
     string LocalUrl { get; }
 

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using AevumLux.Core.Helpers;
 using AevumLux.Core.Models;
 using AevumLux.Core.Services.Implementations;
 using AevumLux.Core.Services.Interfaces;
@@ -31,7 +32,9 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
         try
         {
             ErrorMessage = null;
-            JwksUri = await _providerPicker.ResolveJwksUriAsync(value);
+            var resolved = await _providerPicker.ResolveAsync(value);
+            ExpectedIssuer = resolved.Issuer;
+            JwksUri = resolved.JwksUri;
             LoadKeysIfOpen();
         }
         catch (Exception ex)
@@ -123,7 +126,7 @@ public sealed partial class TokenValidatorViewModel : ObservableObject
         Checks.Clear();
         IsBusy = true;
 
-        var token = RawToken.Trim();
+        var token = TokenShape.Clean(RawToken);
         var jwksUri = JwksUri.Trim();
         var issuer = ExpectedIssuer.Trim();
         var audience = string.IsNullOrWhiteSpace(ExpectedAudience) ? null : ExpectedAudience.Trim();

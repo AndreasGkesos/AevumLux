@@ -45,6 +45,7 @@
             </ComboBox>
 
             <TextBox
+                AutomationProperties.Name="Issuer URL"
                 Grid.Row="1" Grid.Column="0"
                 Text="{x:Bind ViewModel.IssuerUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 PlaceholderText="https://accounts.google.com"
@@ -217,6 +218,7 @@
                                 Opacity="0.6"
                                 VerticalAlignment="Center" />
                             <Button
+                AutomationProperties.Name="Copy the raw JSON"
                                 HorizontalAlignment="Right"
                                 Click="CopyRawJson_Click"
                                 ToolTipService.ToolTip="Copy to clipboard"

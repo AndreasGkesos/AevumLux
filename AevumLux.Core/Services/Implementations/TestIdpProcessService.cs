@@ -21,6 +21,7 @@ public sealed class TestIdpProcessService : ITestIdpProcessService
     private readonly object _lock = new();
     private Process? _process;
     private TestIdpStatus _status;
+    private readonly Queue<string> _recentOutput = new();
 
     public TestIdpProcessService()
     {
@@ -43,6 +44,8 @@ public sealed class TestIdpProcessService : ITestIdpProcessService
             StatusChanged?.Invoke(this, value);
         }
     }
+
+    public string? FailureReason { get; private set; }
 
     public string LocalUrl => LocalUrlValue;
 
@@ -152,6 +155,17 @@ public sealed class TestIdpProcessService : ITestIdpProcessService
             }
         }
 
+        FailureReason = null;
+        lock (_recentOutput) _recentOutput.Clear();
+
+        // Something that isn't the test server may be sitting on the port; say so instead of failing later.
+        if (!IsPortFree())
+        {
+            FailureReason = PortBusyText;
+            Status = TestIdpStatus.Failed;
+            return;
+        }
+
         Status = TestIdpStatus.Starting;
 
         var startInfo = new ProcessStartInfo(ExecutablePath)
@@ -165,8 +179,8 @@ public sealed class TestIdpProcessService : ITestIdpProcessService
         startInfo.EnvironmentVariables["ASPNETCORE_URLS"] = LocalUrlValue;
 
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
-        process.OutputDataReceived += (_, e) => { if (e.Data is not null) LogLineReceived?.Invoke(this, e.Data); };
-        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) LogLineReceived?.Invoke(this, e.Data); };
+        process.OutputDataReceived += (_, e) => { if (e.Data is not null) { Remember(e.Data); LogLineReceived?.Invoke(this, e.Data); } };
+        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) { Remember(e.Data); LogLineReceived?.Invoke(this, e.Data); } };
         process.Exited += (_, _) =>
         {
             lock (_lock)
@@ -174,6 +188,7 @@ public sealed class TestIdpProcessService : ITestIdpProcessService
                 if (_status is TestIdpStatus.Stopping)
                     return;
             }
+            FailureReason = ExplainExit(process);
             Status = TestIdpStatus.Failed;
         };
 
@@ -186,7 +201,58 @@ public sealed class TestIdpProcessService : ITestIdpProcessService
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
-        Status = TestIdpStatus.Running;
+        // Running means it answers, not that the process exists: wait for the discovery document.
+        for (var i = 0; i < 60 && Status == TestIdpStatus.Starting; i++)
+        {
+            if (await IsReachableAsync()) break;
+            await Task.Delay(250);
+        }
+
+        if (Status == TestIdpStatus.Starting)
+            Status = TestIdpStatus.Running;
+    }
+
+    private static string PortBusyText =>
+        $"Port {new Uri(LocalUrlValue).Port} is used by another program, so the test server can't start. Close that program and press Start again.";
+
+    private static bool IsPortFree()
+    {
+        try
+        {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, new Uri(LocalUrlValue).Port);
+            listener.Start();
+            listener.Stop();
+            return true;
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            return false;
+        }
+    }
+
+    private void Remember(string line)
+    {
+        lock (_recentOutput)
+        {
+            _recentOutput.Enqueue(line);
+            while (_recentOutput.Count > 20) _recentOutput.Dequeue();
+        }
+    }
+
+    private string ExplainExit(Process process)
+    {
+        string[] lines;
+        lock (_recentOutput) lines = _recentOutput.ToArray();
+
+        if (lines.Any(l => l.Contains("address already in use", StringComparison.OrdinalIgnoreCase)
+                        || l.Contains("only one usage of each socket", StringComparison.OrdinalIgnoreCase)
+                        || l.Contains("Failed to bind", StringComparison.OrdinalIgnoreCase)))
+            return PortBusyText;
+
+        int? code = null;
+        try { code = process.ExitCode; } catch (InvalidOperationException) { }
+        var last = lines.LastOrDefault(l => !string.IsNullOrWhiteSpace(l));
+        return $"The test server stopped on its own{(code is { } c ? $" (exit code {c})" : "")}." + (last is null ? "" : $" Its last message: {last.Trim()}");
     }
 
     public void Stop()

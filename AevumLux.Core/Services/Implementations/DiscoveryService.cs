@@ -43,7 +43,26 @@ public sealed class DiscoveryService : IDiscoveryService
         }
         catch (HttpRequestException ex) when (ex.StatusCode is null && IsLocal(discoveryUrl))
         {
-            throw new HttpRequestException($"{ex.Message} Is your identity server running? Start it in its terminal with dotnet run.", ex);
+            throw new HttpRequestException($"{ex.Message} Is your identity server running? For the bundled test server, start it in Settings; for your own, start it in its terminal (for example with dotnet run).", ex);
+        }
+
+        // Some servers only publish the OAuth 2.0 metadata of RFC 8414, at a different address.
+        var usedUrl = discoveryUrl;
+        if (!response.IsSuccessStatusCode && Rfc8414Url(issuerUrl) is { } fallbackUrl)
+        {
+            try
+            {
+                var fallback = await _httpClient.GetAsync(fallbackUrl, cancellationToken);
+                if (fallback.IsSuccessStatusCode)
+                {
+                    response = fallback;
+                    usedUrl = fallbackUrl;
+                }
+            }
+            catch (HttpRequestException)
+            {
+                // The first answer is the one to report.
+            }
         }
 
         if (!response.IsSuccessStatusCode)
@@ -62,7 +81,7 @@ public sealed class DiscoveryService : IDiscoveryService
         }
 
         if (document is null)
-            throw NoDocument(discoveryUrl, "the answer isn't a discovery document", response.StatusCode);
+            throw NoDocument(usedUrl, "the answer isn't a discovery document", response.StatusCode);
 
         document.RawJson = rawJson;
         document.FetchedAt = DateTime.UtcNow;
@@ -80,6 +99,17 @@ public sealed class DiscoveryService : IDiscoveryService
         "Okta's default server https://{domain}/oauth2/default.",
         null,
         status);
+
+    /// <summary>RFC 8414 puts the well-known part between the host and the issuer's path.</summary>
+    private static string? Rfc8414Url(string issuerUrl)
+    {
+        if (!Uri.TryCreate(issuerUrl.Trim(), UriKind.Absolute, out var uri))
+            return null;
+        var path = uri.AbsolutePath.TrimEnd('/');
+        if (path.Contains("/.well-known/", StringComparison.OrdinalIgnoreCase))
+            return null;
+        return $"{uri.GetLeftPart(UriPartial.Authority)}/.well-known/oauth-authorization-server{path}";
+    }
 
     private static string BuildDiscoveryUrl(string issuerUrl)
     {

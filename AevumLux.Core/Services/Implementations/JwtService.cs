@@ -11,6 +11,7 @@ public sealed class JwtService : IJwtService
     public JwtTokenInfo Decode(string rawToken)
     {
         Guard.AgainstNullOrWhiteSpace(rawToken, nameof(rawToken));
+        rawToken = TokenShape.Clean(rawToken);
 
         if (TokenShape.Problem(rawToken) is { } problem)
             throw new FormatException(problem);
@@ -26,7 +27,7 @@ public sealed class JwtService : IJwtService
             Header = header,
             Payload = payload,
             SignatureBase64 = parts[2],
-            TokenType = DetectTokenType(payload),
+            TokenType = DetectTokenType(header, payload),
             ExpiresAt = ReadUnixTimestamp(payload, "exp"),
             IssuedAt = ReadUnixTimestamp(payload, "iat"),
             NotBefore = ReadUnixTimestamp(payload, "nbf"),
@@ -57,8 +58,18 @@ public sealed class JwtService : IJwtService
         return Encoding.UTF8.GetString(bytes);
     }
 
-    private static TokenType DetectTokenType(Dictionary<string, object?> payload)
+    private static TokenType DetectTokenType(Dictionary<string, object?> header, Dictionary<string, object?> payload)
     {
+        // The header's typ is the token saying what it is (RFC 9068: at+jwt), so it goes before guessing from claims.
+        if (header.TryGetValue("typ", out var typ) && typ?.ToString() is { } typeName)
+        {
+            var name = typeName.ToLowerInvariant();
+            if (name is "at+jwt" or "application/at+jwt")
+                return TokenType.AccessToken;
+            if (name is "id_token+jwt" or "id+jwt")
+                return TokenType.IdToken;
+        }
+
         if (payload.TryGetValue("token_use", out var tokenUse))
         {
             return tokenUse?.ToString() switch

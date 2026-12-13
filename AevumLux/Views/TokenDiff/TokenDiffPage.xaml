@@ -32,6 +32,7 @@
             </Grid.ColumnDefinitions>
 
             <TextBox
+                AutomationProperties.Name="First token"
                 Grid.Row="0" Grid.Column="0"
                 Text="{x:Bind ViewModel.TokenA, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 PlaceholderText="Token A (eyJ…)"
@@ -42,6 +43,7 @@
                 AcceptsReturn="False" />
 
             <TextBox
+                AutomationProperties.Name="Second token"
                 Grid.Row="0" Grid.Column="1"
                 Text="{x:Bind ViewModel.TokenB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 PlaceholderText="Token B (eyJ…)"

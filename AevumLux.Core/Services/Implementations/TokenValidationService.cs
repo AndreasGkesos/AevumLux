@@ -52,7 +52,7 @@ public sealed class TokenValidationService : ITokenValidationService
         Guard.AgainstNullOrWhiteSpace(jwksUri, nameof(jwksUri));
         Guard.AgainstNullOrWhiteSpace(expectedIssuer, nameof(expectedIssuer));
 
-        rawToken = rawToken.Trim();
+        rawToken = TokenShape.Clean(rawToken);
         var result = new CoreTokenValidationResult();
 
         var handler = new JwtSecurityTokenHandler();
@@ -84,16 +84,11 @@ public sealed class TokenValidationService : ITokenValidationService
 
         var skew = TimeSpan.FromMinutes(2);
         var now = DateTime.UtcNow;
-        const string expiry = "The token has not expired (exp claim).";
-        if (jwt.ValidTo == DateTime.MinValue)
-            result.Checks.Add(Failed("Expiry", expiry, "The token has no exp claim."));
-        else if (jwt.ValidTo + skew < now)
-            result.Checks.Add(Failed("Expiry", expiry, $"The token expired at {jwt.ValidTo:u}."));
-        else
-            result.Checks.Add(Passed("Expiry", expiry));
+        AddTimeChecks(result, jwt, skew, now);
 
-        if (jwt.ValidFrom != DateTime.MinValue && jwt.ValidFrom - skew > now)
-            result.Checks.Add(Failed("Not Before", "The token is not used before its nbf claim.", $"The token is not valid before {jwt.ValidFrom:u}."));
+        var kidNote = CheckKeyId(jwt, jwks, result.Checks[0]);
+        if (kidNote is not null)
+            result.Checks.Add(kidNote);
 
         const string issuer = "The token issuer matches the expected issuer.";
         // Microsoft Entra's shared endpoints publish "{tenantid}" for the client to fill from the token.
@@ -147,6 +142,63 @@ public sealed class TokenValidationService : ITokenValidationService
         result.IsValid = !result.Checks.Any(c => c.Failed);
 
         return result;
+    }
+
+    /// <summary>Raw exp or nbf as text, so a number in milliseconds or a string cannot make the check throw.</summary>
+    private static DateTime? ReadTime(JwtSecurityToken jwt, string claim, out bool inMilliseconds, out bool unreadable)
+    {
+        inMilliseconds = false;
+        unreadable = false;
+        if (!jwt.Payload.TryGetValue(claim, out var raw) || raw is null)
+            return null;
+        var text = Convert.ToString(raw, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        var time = LooseNumbers.TryReadTimestamp(text, out inMilliseconds);
+        unreadable = time is null;
+        return time;
+    }
+
+    private static void AddTimeChecks(CoreTokenValidationResult result, JwtSecurityToken jwt, TimeSpan skew, DateTime now)
+    {
+        const string expiry = "The token has not expired (exp claim).";
+        var exp = ReadTime(jwt, "exp", out var expMs, out var expBad);
+        var msNote = " The exp claim is in milliseconds, but it should be in seconds.";
+        if (expBad)
+            result.Checks.Add(Failed("Expiry", expiry, "The exp claim is not a readable timestamp."));
+        else if (exp is null)
+            result.Checks.Add(Failed("Expiry", expiry, "The token has no exp claim."));
+        else if (exp.Value + skew < now)
+            result.Checks.Add(Failed("Expiry", expiry, $"The token expired at {exp.Value:u}, {Describe(now - exp.Value)} ago (a clock difference of up to {(int)skew.TotalMinutes} minutes is allowed).{(expMs ? msNote : "")}"));
+        else
+            result.Checks.Add(Passed("Expiry", $"{expiry} It expires at {exp.Value:u}, {(exp.Value < now ? $"{Describe(now - exp.Value)} ago, still inside" : $"in {Describe(exp.Value - now)}, with")} the {(int)skew.TotalMinutes} minute clock difference allowed.{(expMs ? msNote : "")}"));
+
+        var nbf = ReadTime(jwt, "nbf", out _, out var nbfBad);
+        if (nbfBad)
+            result.Checks.Add(Failed("Not Before", "The token is not used before its nbf claim.", "The nbf claim is not a readable timestamp."));
+        else if (nbf is not null && nbf.Value - skew > now)
+            result.Checks.Add(Failed("Not Before", "The token is not used before its nbf claim.", $"The token is not valid before {nbf.Value:u}, in {Describe(nbf.Value - now)}."));
+    }
+
+    private static string Describe(TimeSpan span)
+    {
+        span = span.Duration();
+        if (span.TotalSeconds < 90) return $"{(int)span.TotalSeconds} seconds";
+        if (span.TotalMinutes < 90) return $"{(int)Math.Round(span.TotalMinutes)} minutes";
+        if (span.TotalHours < 48) return $"{span.TotalHours:0.#} hours";
+        return $"{(int)span.TotalDays} days";
+    }
+
+    /// <summary>A signature can pass although the token's kid names no key in the list (the key was found by trying them all). Say so.</summary>
+    private static ValidationCheck? CheckKeyId(JwtSecurityToken jwt, JwksDocument jwks, ValidationCheck signature)
+    {
+        var kid = jwt.Header.Kid;
+        if (!signature.Passed || string.IsNullOrEmpty(kid) || jwks.Keys.Any(k => k.KeyId == kid))
+            return null;
+        return new ValidationCheck
+        {
+            Name = "Key ID",
+            NotChecked = true,
+            Description = $"The signature passed, but the token's kid '{kid}' is not in the keys list. The signature matched a key without that name. Check that the keys address is the right one and that the provider has not changed its key ids.",
+        };
     }
 
     /// <summary>

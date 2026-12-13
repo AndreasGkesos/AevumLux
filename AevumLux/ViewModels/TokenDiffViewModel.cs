@@ -49,8 +49,8 @@ public sealed partial class TokenDiffViewModel : ObservableObject
 
         try
         {
-            var infoA = _jwtService.Decode(TokenA.Trim());
-            var infoB = _jwtService.Decode(TokenB.Trim());
+            var infoA = _jwtService.Decode(TokenA);
+            var infoB = _jwtService.Decode(TokenB);
 
             foreach (var row in Diff(infoA.Header, infoB.Header))
                 HeaderDiff.Add(row);

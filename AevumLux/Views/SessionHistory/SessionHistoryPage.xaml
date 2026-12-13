@@ -22,6 +22,7 @@
         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
             <!-- Order after "All" matches the SessionEntryType enum -->
             <ComboBox
+                AutomationProperties.Name="Filter history by type"
                 MinWidth="200"
                 SelectedIndex="{x:Bind ViewModel.FilterIndex, Mode=TwoWay}">
                 <ComboBoxItem Content="All" />

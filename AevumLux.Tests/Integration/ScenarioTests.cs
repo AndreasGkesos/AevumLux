@@ -212,6 +212,46 @@ public class ScenarioTests(TestIdp idp)
         Assert.Null(location);
     }
 
+    [Fact]
+    public async Task A_client_cannot_ask_for_a_scope_it_was_not_given()
+    {
+        var (_, challenge) = IdpClient.NewPkce();
+
+        // ac-narrow-scope may use "api" and "offline_access", not "profile".
+        var (_, location) = await NewClient().AuthorizeAsync("ac-narrow-scope", "api profile", challenge);
+
+        Assert.Null(IdpClient.QueryValue(location, "code"));
+    }
+
+    [Fact]
+    public async Task The_error_page_scenario_shows_an_error_page_for_an_unregistered_redirect_URI()
+    {
+        var query = "client_id=ac-error-page&response_type=code&scope=api&state=s&code_challenge_method=S256" +
+                    $"&code_challenge={IdpClient.NewPkce().Challenge}&redirect_uri={Uri.EscapeDataString(IdpClient.RedirectUri)}";
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+
+        var response = await http.GetAsync($"{idp.BaseUrl}/connect/authorize?{query}");
+        var page = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("redirect_uri", page);
+    }
+
+    // ---- Implicit (deprecated)
+
+    [Fact]
+    public async Task The_implicit_flow_returns_the_access_token_in_the_URL_fragment()
+    {
+        var (_, challenge) = IdpClient.NewPkce();
+
+        var (status, location) = await NewClient().AuthorizeAsync("implicit-happy-path", "api", challenge, responseType: "token");
+
+        Assert.Equal(HttpStatusCode.Redirect, status);
+        Assert.False(string.IsNullOrEmpty(IdpClient.QueryValue(location, "access_token", fragment: true)));
+        Assert.Equal("state-1", IdpClient.QueryValue(location, "state", fragment: true));
+    }
+
     // ---- Refresh Token
 
     [Fact]

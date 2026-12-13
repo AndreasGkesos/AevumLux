@@ -123,8 +123,14 @@ public sealed class IdpClient(string baseUrl)
         var query = new Dictionary<string, string>
         {
             ["client_id"] = clientId, ["response_type"] = responseType, ["scope"] = scope, ["redirect_uri"] = redirectUri,
-            ["state"] = "state-1", ["nonce"] = "nonce-1", ["code_challenge"] = challenge, ["code_challenge_method"] = "S256",
+            ["state"] = "state-1", ["nonce"] = "nonce-1",
         };
+        // PKCE belongs to the code flow only; the implicit flow has no code to protect.
+        if (responseType == "code")
+        {
+            query["code_challenge"] = challenge;
+            query["code_challenge_method"] = "S256";
+        }
         // The login form posts back the whole authorize request, plus the credentials.
         var form = new Dictionary<string, string>(query) { ["username"] = "test-user", ["password"] = "test-password" };
         if (decline)

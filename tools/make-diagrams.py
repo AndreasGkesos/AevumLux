@@ -149,3 +149,28 @@ render("device-code.png",
         (2, 1, "Person opens the address, signs in, enters the code and approves", "The device never sees the password.", "front"),
         (0, 1, "Device polls /token every interval seconds", "grant_type=urn:ietf:params:oauth:grant-type:device_code and the device_code. Until then: authorization_pending (keep waiting) or slow_down (wait 5 seconds longer).", "req"),
         (1, 0, "Approved: tokens come back", "access token and, with offline_access, a refresh token. access_denied or expired_token means stop.", "res")])
+
+# Sign-up ------------------------------------------------------------------------------------
+render("sign-up.png",
+       [("User and browser", "person"), ("Your app", "app"), ("Identity server", "server")],
+       [(0, 1, "Clicks Create account", "", "req"),
+        (1, 2, "App sends the browser to /authorize", "the usual request, plus screen_hint=signup. A provider that doesn't know it ignores it.", "front"),
+        (2, 0, "Sign-up page", "On the identity server, so your app never sees the password. Name, email and a long password.", "res"),
+        (0, 2, "Submits the form", "The server checks it, stores only a hash of the password, and sends a link by email. It answers the same page if the address already has an account.", "req"),
+        (0, 2, "Opens the link in the email", "Only the owner of the mailbox can. Until then the account can't sign in.", "req"),
+        (2, 0, "Sign-in page, then back to the app", "The request that started it all continues: a code to your redirect URI, exchanged for tokens as in Authorization Code + PKCE.", "back")])
+
+# Sign-out -----------------------------------------------------------------------------------
+render("sign-out.png",
+       [("User and browser", "person"), ("Your app", "app"), ("Identity server", "server")],
+       [(0, 1, "Clicks Sign out", "A button that posts a form, not a link: a link can be triggered by another site.", "req"),
+        (1, 2, "App ends its own session, then sends the browser to /connect/logout", "It deletes its cookie (a single-page app drops its tokens), and sends id_token_hint (which session to end) and post_logout_redirect_uri (registered at the server).", "front"),
+        (2, 1, "Server ends its session and sends the browser back", "to the registered address, with the same state. Without this step the next click on Sign in would sign the person straight back in, with no password.", "back")])
+
+# Protect your API ---------------------------------------------------------------------------
+render("protect-api.png",
+       [("Client", "app"), ("Your API", "api"), ("Identity server", "server")],
+       [(0, 1, "Calls the API with the access token", "Authorization: Bearer <access token>", "req"),
+        (1, 2, "API fetches the signing keys, the first time only", "From the discovery document and the JWKS address. They are cached, so later calls never reach the identity server.", "req"),
+        (2, 1, "Keys come back", "", "res"),
+        (1, 0, "API answers", "401 if the token itself fails: signature, iss, aud, exp or type. 403 if the token is fine but this caller may not do this: scope, role or owner. Otherwise the action runs.", "res")])

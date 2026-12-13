@@ -8,7 +8,7 @@ A Windows desktop app I built to actually understand OpenID Connect and OAuth 2.
 
 ## Features
 
-Navigation is organised into tiers, roughly by how central each page is to real debugging work: core debugging tools first, informational/comparison tools second. Flow Simulator is always available; a Settings toggle controls whether it shows scenario picker/teaching text (and whether Flow Explanations appears in navigation at all) or stays a clean, minimal debugging tool.
+Navigation is organised into tiers, roughly by how central each page is to real debugging work: core debugging tools first, informational/comparison tools second. Flow Simulator is always available; a Settings toggle controls whether it shows scenario picker/teaching text (and whether the Flow Guides and Concepts & Guides pages appear in navigation at all) or stays a clean, minimal debugging tool.
 
 | Feature | Description |
 |---|---|
@@ -20,7 +20,8 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 | Flow Simulator | Authorization Code + PKCE (public or confidential), Client Credentials, Device Code, Refresh Token, and the deprecated Implicit and Password flows, shown request by request with an "In your app" note for each step and a copyable `curl.exe` command, and a tile for every token a run returns (access, ID and refresh). ID tokens are validated, a provider's refusal is shown in its own words, and steps that couldn't be observed in the sign-in window say so |
 | Providers | Save a provider's issuer, JWKS URI, client ID, redirect URI, scope and extra parameters. Client secrets are never saved |
 | Session History | What you typed and what you got back; cleared on close |
-| Flow Explanations | Which flow to use, a Terms tab with the words the guides use and where each is set up, then a guide per flow for building it yourself: identity server, API and client in C# or TypeScript, with a diagram of the flow, what you should see at each step and what to check when it fails. Implicit and Password explain how to move away |
+| Flow Guides | Which flow to use, then a guide per flow for building it yourself: identity server, API and client in C# or TypeScript, with a diagram of the flow, what you should see at each step and what to check when it fails. Implicit and Password explain how to move away |
+| Concepts & Guides | What is not a flow but every real app needs. Terms: the words the guides use and where each is set up. Scopes, APIs and clients: how they fit together, with a worked example of two APIs. Sign-up and sign-out: creating an account with the best practices (hashed passwords, long-not-complex rules, email confirmation, the same answer for known and unknown addresses, rate limits) and ending both the app's and the server's session. Protect your API: a JwtBearer setup with scope, role and per-object checks, a middleware and a client that calls the API |
 | Settings | Show or hide the explanations (on by default), run the bundled test identity server, open the log folder, set the log level, delete your data and see the app's version |
 
 ### Provider-specific parameters
@@ -45,7 +46,7 @@ Session History is a debugging scratchpad: for each action it keeps **what you t
 
 ## Build it yourself
 
-The code the guides show is in [`samples/`](samples), as projects that run: an OpenIddict identity server, an API and clients. They need the **.NET 10 SDK**, and Node.js 22 or later for the TypeScript versions. They are outside `AevumLux.sln`, and use ports 5200 (server), 5100 (API) and 7890 (app).
+The code the guides show is in [`samples/`](samples), as projects that run: an OpenIddict identity server, an API and clients, an identity server with a sign-up page for sign-up and sign-out, and an orders API with a client for protecting an API. They need the **.NET 10 SDK**, and Node.js 22 or later for the TypeScript versions. They are outside `AevumLux.sln`, and use ports 5200 (server), 5100 (API) and 7890 (app).
 
 ## Work in progress
 
@@ -128,7 +129,7 @@ Discovery Explorer, JWT Decoder, Token Validator, Token Actions and Token Diff w
 Flow Simulator needs a running OAuth/OIDC server to actually call. This repo includes one for exactly that — `AevumLux.TestIdentityServer`, a small self-hosted OpenIddict-based server with eighteen pre-seeded test scenarios (happy paths, common mistakes, a provider error page, an ID token that must be rejected, a user who cancels, Entra-style `scp` and `roles` claims, a narrower scope than asked for, and expired codes and tokens). Picking one selects its flow; client secrets and test users are listed in `SCENARIOS.md`. The main app manages it for you:
 
 - On first run, AevumLux automatically publishes `AevumLux.TestIdentityServer` as a self-contained executable into a `TestIdp\` folder next to its own `.exe` — no manual `dotnet run`, no second terminal.
-- In **Settings**, with **Show flow explanations** on (the default), there is a **Test Identity Provider** section — a status indicator, Start/Stop buttons, the local URL it's running on, and a live console log.
+- In **Settings**, with **Show guides and flow explanations** on (the default), there is a **Test Identity Provider** section — a status indicator, Start/Stop buttons, the local URL it's running on, and a live console log.
 - If you try to run a Flow Simulator scenario against the local test IdP while it's stopped, you'll get an inline prompt to start it instead of a raw connection error.
 - If you change `AevumLux.TestIdentityServer`'s code, run `republish-testidp.bat` in the repo root to overwrite the published copy the app is using — the app only auto-publishes when the executable there is missing, so it won't pick up code changes on its own after the first run. Stop the test server first: the script empties the folder before publishing, so files from an older version can't be left mixed in.
 

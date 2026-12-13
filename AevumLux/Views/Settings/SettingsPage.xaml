@@ -38,14 +38,14 @@
                 CornerRadius="8"
                 Padding="16">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Flow Explanations" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="Guides and explanations" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <TextBlock
-                        Text="Flow Simulator is always available as a debugging tool — pick a flow, fill in the fields, press Run. This setting adds a Flow Explanations reference page to navigation, and shows Flow Simulator's scenario picker plus step-by-step explanations and deprecation warnings alongside the real request/response data. Turn off for a clean, no-overhead debugging view; turn on if you're learning how these flows work."
+                        Text="Flow Simulator is always available as a debugging tool — pick a flow, fill in the fields, press Run. This setting adds the Flow Guides and Concepts &amp; Guides pages to navigation, and shows Flow Simulator's scenario picker plus step-by-step explanations and deprecation warnings alongside the real request/response data. Turn off for a clean, no-overhead debugging view; turn on if you're learning how these flows work."
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Opacity="0.6"
                         TextWrapping="Wrap" />
                     <ToggleSwitch
-                        Header="Show flow explanations"
+                        Header="Show guides and flow explanations"
                         IsOn="{x:Bind ViewModel.ShowFlowExplanations, Mode=TwoWay}"
                         OnContent="On"
                         OffContent="Off" />

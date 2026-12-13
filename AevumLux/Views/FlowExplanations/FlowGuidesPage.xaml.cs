@@ -1,4 +1,4 @@
-using AevumLux.Views.Shell;
+﻿using AevumLux.Views.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -8,9 +8,9 @@ namespace AevumLux.Views.FlowExplanations;
 /// Which flow to use, and a guide per flow for building it. The content never changes at runtime,
 /// so there is no ViewModel.
 /// </summary>
-public sealed partial class FlowExplanationsPage : Page
+public sealed partial class FlowGuidesPage : Page
 {
-    public FlowExplanationsPage()
+    public FlowGuidesPage()
     {
         InitializeComponent();
     }
@@ -29,7 +29,7 @@ public sealed partial class FlowExplanationsPage : Page
         if (PasswordTab is null)
             return;
 
-        FrameworkElement[] tabs = [StartTab, TermsTab, ClientCredentialsTab, AuthCodeTab, RefreshTab, DeviceTab, ImplicitTab, PasswordTab];
+        FrameworkElement[] tabs = [StartTab, ClientCredentialsTab, AuthCodeTab, RefreshTab, DeviceTab, ImplicitTab, PasswordTab];
         var selected = sender.Items.IndexOf(sender.SelectedItem);
         for (var i = 0; i < tabs.Length; i++)
             tabs[i].Visibility = i == selected ? Visibility.Visible : Visibility.Collapsed;

@@ -44,6 +44,8 @@
         <controls:CodeSample Caption="New file: IdentityServer/LoginPage.cs" File="auth-code-pkce\IdentityServer\LoginPage.cs" />
         <controls:CodeSample Caption="New file: IdentityServer/VerifyPage.cs" File="device-code\IdentityServer\VerifyPage.cs" />
         <TextBlock Style="{StaticResource Sub}" Text="Replace Program.cs" />
+        <controls:CodeSample Caption="New file: IdentityServer/Seed.cs" File="device-code\IdentityServer\Seed.cs" />
+        <controls:CodeSample Caption="New file: IdentityServer/Endpoints.cs" File="device-code\IdentityServer\Endpoints.cs" />
         <controls:CodeSample Caption="Replace: IdentityServer/Program.cs" File="device-code\IdentityServer\Program.cs" />
         <TextBlock Style="{StaticResource Body}" Text="The important part is that opening a link never approves anything: the person sees who is asking and presses Allow. In IdentityServer, this is a client with AllowedGrantTypes = DeviceFlow, and its UI provides these pages." />
         <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />

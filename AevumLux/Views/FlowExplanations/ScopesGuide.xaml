@@ -1,0 +1,67 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="AevumLux.Views.FlowExplanations.ScopesGuide"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:AevumLux.Controls">
+
+    <!-- The code shown comes from samples/protect-api. -->
+    <UserControl.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+            <Setter Property="FontSize" Value="21" />
+            <Setter Property="Margin" Value="0,16,0,0" />
+        </Style>
+        <Style x:Key="Sub" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+        </Style>
+        <Style x:Key="Check" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="10">
+        <TextBlock Style="{StaticResource Body}" Text="&quot;Which scopes, which resource, which client?&quot; is the part of an identity server that people copy without understanding, and the part that goes wrong later. This guide names each piece with one running example, two APIs, so you can see what is the same for both and what differs. The example is the one in the &quot;Protect your API&quot; guide and its sample, samples/protect-api." />
+        <TextBlock Style="{StaticResource Heading}" Text="The four pieces" />
+        <TextBlock Style="{StaticResource Body}" Text="• API (also called a resource): a program that holds data and accepts tokens. Its name is the audience: it ends up as aud in every token made for it, and the API checks that the aud is its own. Example: orders-api.&#10;• Scope: a permission on one API. The app asks for it, the person or the program is granted it, and the API reads it from the token. Example: orders.read.&#10;• Client: an app or program that asks for tokens. It is registered with the scopes it may ask for, and nothing else. Example: my-app.&#10;• User: a person, when there is one. Client Credentials has none: the client is the caller." />
+        <TextBlock Style="{StaticResource Body}" Text="An API has its own scopes, and a scope belongs to one API. A client is not tied to an API: it is allowed some scopes, and through them some APIs." />
+        <TextBlock Style="{StaticResource Heading}" Text="One example, two APIs" />
+        <TextBlock Style="{StaticResource Body}" Text="The identity server in the sample protects two APIs. Only the first one is built in the guide. The second exists to show what changes when there are two." />
+        <controls:CodeSample Caption="What is registered (samples/protect-api/IdentityServer/Seed.cs)" Text="API              scopes                        the aud of its tokens&#10;orders-api       orders.read, orders.write     orders-api&#10;billing-api      billing.read                  billing-api&#10;&#10;client           kind                      may ask for&#10;my-app           a person signing in       orders.read, orders.write&#10;reporting-job    a program                 orders.read&#10;my-service       a program                 orders.read, orders.write, billing.read" />
+        <TextBlock Style="{StaticResource Body}" Text="Read it as a table of who may do what. my-app has no way to reach billing-api: the server refuses the request before any token exists. reporting-job can read orders and nothing else. my-service is trusted with both APIs." />
+        <TextBlock Style="{StaticResource Heading}" Text="What a token says" />
+        <TextBlock Style="{StaticResource Body}" Text="The token is made for the APIs of the scopes it was asked for, and it lists those scopes. Three requests to the same server, as my-service:" />
+        <controls:CodeSample Caption="The same client, three requests" Text="asks for orders.read                  aud: orders-api   scope: orders.read&#10;asks for orders.read orders.write     aud: orders-api   scope: orders.read orders.write&#10;asks for billing.read                 aud: billing-api  scope: billing.read" />
+        <TextBlock Style="{StaticResource Body}" Text="The orders API accepts the first two and refuses the third with 401 (the audience is invalid), even though the third is a genuine token from the same server and has not expired. Without the aud check, a token meant for one API would open every API that trusts the same server." />
+        <TextBlock Style="{StaticResource Heading}" Text="Who checks what" />
+        <TextBlock Style="{StaticResource Body}" Text="1. The identity server checks the client: it exists, it proves who it is, and the scopes it asks for are among the ones it may use. Anything else is refused with invalid_scope.&#10;2. The API checks the token: the signature, the issuer, that the aud is itself, and that it has not expired. A wrong aud is a 401.&#10;3. The API then checks the scope for the endpoint: orders.write to create an order. A missing scope is a 403.&#10;The server decides what a client may ask for, and the API decides what a token may do. Neither can do the other one's job." />
+        <TextBlock Style="{StaticResource Heading}" Text="Choosing names" />
+        <TextBlock Style="{StaticResource Body}" Text="• Name an API after the thing it holds, not after a team or a server: orders-api, billing-api. The name is a long-lived promise: it is in every token.&#10;• Name a scope as thing.action: orders.read, orders.write. Start with read and write; add more (orders.refund) only when a caller really needs a different permission.&#10;• Give a client only what it needs, and one client per app or program. Two programs that share a client cannot be told apart, or taken away one at a time.&#10;• The scope and the API may share a name when there is only one scope, as in the first guides (&quot;api&quot; for the API &quot;api&quot;). Split them as soon as a second scope or API appears." />
+        <TextBlock Style="{StaticResource Body}" Text="How the sample says it, the first part of the file:" />
+        <controls:CodeSample Caption="samples/protect-api/IdentityServer/Seed.cs" File="protect-api\IdentityServer\Seed.cs" />
+        <TextBlock Style="{StaticResource Heading}" Text="Try it" />
+        <TextBlock Style="{StaticResource Body}" Text="Run the identity server of the &quot;Protect your API&quot; guide, then ask for each scope from a terminal. The quotes keep the scopes together:" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="curl.exe -s -X POST http://localhost:5200/connect/token -d grant_type=client_credentials -d client_id=my-service -d client_secret=my-service-secret -d &quot;scope=billing.read&quot;&#10;curl.exe -s -X POST http://localhost:5200/connect/token -d grant_type=client_credentials -d client_id=reporting-job -d client_secret=reporting-job-secret -d &quot;scope=billing.read&quot;" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="The first answers with an access token: paste it into JWT Decoder and see aud billing-api. The second is refused: reporting-job may not ask for billing.read." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Heading}" Text="When it goes wrong" />
+        <TextBlock Style="{StaticResource Sub}" Text="invalid_scope, or an error about a scope not being allowed" />
+        <TextBlock Style="{StaticResource Body}" Text="The client is not registered with that scope, or the scope is not registered on the server at all. Check both places in Seed.cs and in the server's RegisterScopes line." />
+        <TextBlock Style="{StaticResource Sub}" Text="401 at the API, with an invalid audience" />
+        <TextBlock Style="{StaticResource Body}" Text="The token was made for another API, or has no aud at all (a token for profile only, or an ID token). Decode it and compare aud with what the API expects." />
+        <TextBlock Style="{StaticResource Sub}" Text="403 at the API" />
+        <TextBlock Style="{StaticResource Body}" Text="The token is fine and the API is the right one, but the scope for that endpoint is missing. Ask for it, and make sure the client may have it." />
+        <TextBlock Style="{StaticResource Sub}" Text="The token has a scope you never asked for, or lacks one you did" />
+        <TextBlock Style="{StaticResource Body}" Text="The server may add or remove scopes by its own rules. Compare the scope in the token response with what you asked for." />
+        <TextBlock Style="{StaticResource Heading}" Text="In other products" />
+        <TextBlock Style="{StaticResource Body}" Text="The pieces are the same in other products, with other names. In Duende IdentityServer: ApiResource (the API, whose name is the aud), ApiScope (the scope) and Client with AllowedScopes." />
+    </StackPanel>
+</UserControl>

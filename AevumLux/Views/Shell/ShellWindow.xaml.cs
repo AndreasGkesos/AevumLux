@@ -30,7 +30,8 @@ public sealed partial class ShellWindow : Window
         ["TokenValidator"] = typeof(TokenValidatorPage),
         ["TokenActions"] = typeof(TokenActionsPage),
         ["FlowSimulator"] = typeof(FlowSimulatorPage),
-        ["FlowExplanations"] = typeof(FlowExplanationsPage),
+        ["FlowGuides"] = typeof(FlowGuidesPage),
+        ["Guides"] = typeof(GuidesPage),
         ["TokenDiff"] = typeof(TokenDiffPage),
         ["ProviderManager"] = typeof(ProviderManagerPage),
         ["SessionHistory"] = typeof(SessionHistoryPage),
@@ -38,7 +39,8 @@ public sealed partial class ShellWindow : Window
     };
 
     private readonly IAppSettingsService _appSettings = App.Services.GetRequiredService<IAppSettingsService>();
-    private NavigationViewItem? _flowExplanationsItem;
+    private NavigationViewItem? _flowGuidesItem;
+    private NavigationViewItem? _guidesItem;
 
     /// <summary>The app's window, for a page that needs to send the user to another one.</summary>
     public static ShellWindow? Instance { get; private set; }
@@ -76,27 +78,48 @@ public sealed partial class ShellWindow : Window
         NavigateTo("Discovery");
     }
 
-    /// <summary>Adds or removes the Flow Explanations nav item to match the current setting.</summary>
+    /// <summary>Adds or removes the Flow Guides and Concepts &amp; Guides nav items to match the current setting.</summary>
     private void RefreshFlowExplanationsVisibility(bool show)
     {
         if (show)
         {
-            if (_flowExplanationsItem is null)
+            if (_flowGuidesItem is null)
             {
-                _flowExplanationsItem = new NavigationViewItem
+                _flowGuidesItem = new NavigationViewItem
                 {
-                    Tag = "FlowExplanations",
-                    Content = "Flow Explanations",
+                    Tag = "FlowGuides",
+                    Content = "Flow Guides",
                     Icon = new FontIcon { Glyph = "\uE82D" }
                 };
-                ToolTipService.SetToolTip(_flowExplanationsItem, "Reference: what each OAuth 2.0 / OIDC flow is and how it works");
-                NavView.MenuItems.Add(_flowExplanationsItem);
+                ToolTipService.SetToolTip(_flowGuidesItem, "How each OAuth 2.0 / OIDC flow works, and how to build it yourself");
+                NavView.MenuItems.Add(_flowGuidesItem);
+            }
+
+            if (_guidesItem is null)
+            {
+                _guidesItem = new NavigationViewItem
+                {
+                    Tag = "Guides",
+                    Content = "Concepts & Guides",
+                    Icon = new FontIcon { Glyph = "\uE8F1" }
+                };
+                ToolTipService.SetToolTip(_guidesItem, "Terms, scopes and APIs, sign-up and sign-out, protecting an API");
+                NavView.MenuItems.Add(_guidesItem);
             }
         }
-        else if (_flowExplanationsItem is not null)
+        else
         {
-            NavView.MenuItems.Remove(_flowExplanationsItem);
-            _flowExplanationsItem = null;
+            if (_flowGuidesItem is not null)
+            {
+                NavView.MenuItems.Remove(_flowGuidesItem);
+                _flowGuidesItem = null;
+            }
+
+            if (_guidesItem is not null)
+            {
+                NavView.MenuItems.Remove(_guidesItem);
+                _guidesItem = null;
+            }
         }
     }
 

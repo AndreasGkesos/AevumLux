@@ -94,7 +94,7 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <!-- Tier 3: Flow Explanations — hidden unless enabled in Settings -->
+                <!-- Tier 3: Flow Guides and Concepts & Guides — hidden unless enabled in Settings -->
             </NavigationView.MenuItems>
 
             <NavigationView.FooterMenuItems>

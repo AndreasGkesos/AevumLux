@@ -63,11 +63,11 @@
         <TextBlock Style="{StaticResource Body}" Text="The identity server signs each token with a private key. The API checks the signature with the matching public key, which it downloads from the server's JWKS address. That is how it trusts a token without asking the server each time." />
         <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: AddEphemeralSigningKey in the sample, so every restart makes new keys and old tokens stop working. A real server keeps its keys." />
         <TextBlock Style="{StaticResource Sub}" Text="Endpoints and discovery" />
-        <TextBlock Style="{StaticResource Body}" Text="The server's addresses: /authorize (the browser goes here), /token (the app goes here), /device for devices. The discovery document at /.well-known/openid-configuration lists them all, so a client needs only the issuer URL." />
+        <TextBlock Style="{StaticResource Body}" Text="The server's addresses: /connect/authorize (the browser goes here), /connect/token (the app goes here), /connect/device for devices. The discovery document at /.well-known/openid-configuration lists them all, so a client needs only the issuer URL." />
         <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: SetAuthorizationEndpointUris and the other endpoint lines in IdentityServer/Program.cs." />
         <TextBlock Style="{StaticResource Heading}" Text="Tokens and what is in them" />
         <TextBlock Style="{StaticResource Sub}" Text="Access token" />
-        <TextBlock Style="{StaticResource Body}" Text="What the client sends to an API to prove it may call it. It is for the API, not for the client to read. It lives for minutes." />
+        <TextBlock Style="{StaticResource Body}" Text="What the client sends to an API to prove it may call it. It is for the API, not for the client to read. It lives for minutes to an hour." />
         <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Its lifetime is set on the server. The Refresh Token guide shows how." />
         <TextBlock Style="{StaticResource Sub}" Text="ID token" />
         <TextBlock Style="{StaticResource Body}" Text="Tells the client who signed in. It is for the client only, and an API must refuse it as a credential. Only the openid scope gives you one." />
@@ -86,7 +86,7 @@
         <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: Token Validator checks all three." />
         <TextBlock Style="{StaticResource Sub}" Text="Clock skew" />
         <TextBlock Style="{StaticResource Body}" Text="The API's clock and the server's clock are never exactly the same, so validators accept a token a few minutes after exp. ASP.NET allows 5 minutes. That is why an expired token can still work for a while." />
-        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: ClockSkew in the API's AddJwtBearer. The Refresh Token guide sets it to zero so you can see the 401." />
+        <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: ClockSkew in the API's AddJwtBearer. The Refresh Token guide suggests setting it to zero so you can see the 401." />
         <TextBlock Style="{StaticResource Heading}" Text="Talking to the API and staying signed in" />
         <TextBlock Style="{StaticResource Sub}" Text="Bearer token and the Authorization header" />
         <TextBlock Style="{StaticResource Body}" Text="A bearer token works for whoever holds it, like cash, so keep it private. The client sends it in a header: Authorization: Bearer &lt;token&gt;. Never put it in a URL, where it gets logged." />

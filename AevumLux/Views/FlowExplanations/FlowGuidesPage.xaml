@@ -121,8 +121,6 @@
                 <!-- ================= Refresh Token ================= -->
                 <local:RefreshGuide x:Name="RefreshTab" Visibility="Collapsed" />
 
-                <!-- ================= Sign-up and sign-out ================= -->
-                <!-- ================= Protect your API ================= -->
                 <!-- ================= Device Code ================= -->
                 <local:DeviceCodeGuide x:Name="DeviceTab" Visibility="Collapsed" />
 

@@ -16,6 +16,16 @@ public static class Endpoints
         {
             var request = http.GetOpenIddictServerRequest()!;
 
+            // OpenIddict lets these two through whatever the client may use, and with no user they mean nothing.
+            if (request.HasScope(Scopes.OpenId) || request.HasScope(Scopes.OfflineAccess))
+                return Results.Forbid(
+                    new AuthenticationProperties(new Dictionary<string, string?>
+                    {
+                        [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidScope,
+                        [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = "A service has no user: ask only for its API scopes.",
+                    }),
+                    [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
+
             // There is no user: the token is about the service itself.
             var identity = new ClaimsIdentity(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
             identity.SetClaim(Claims.Subject, request.ClientId);
@@ -30,6 +40,4 @@ public static class Endpoints
             return Results.SignIn(new ClaimsPrincipal(identity), authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         });
     }
-
-
 }

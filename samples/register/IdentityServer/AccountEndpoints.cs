@@ -48,12 +48,19 @@ public static class AccountEndpoints
             return Pages.CheckEmail(email.Trim());
         }).RequireRateLimiting("accounts");
 
-        app.MapGet("/confirm", (string? token, string? returnUrl, IDataProtectionProvider protection) =>
+        // The link in the email only shows a button. The POST below does the confirming.
+        app.MapGet("/confirm", (string? token, string? returnUrl) =>
+            Pages.ConfirmEmail(token ?? "", IsLocalPath(returnUrl) ? returnUrl! : "/"));
+
+        app.MapPost("/confirm", async (HttpContext http, IDataProtectionProvider protection) =>
         {
+            var form = await http.Request.ReadFormAsync();
+            var returnUrl = form["returnUrl"].ToString();
+
             string id;
             try
             {
-                id = protection.CreateProtector("email-confirmation").ToTimeLimitedDataProtector().Unprotect(token ?? "");
+                id = protection.CreateProtector("email-confirmation").ToTimeLimitedDataProtector().Unprotect(form["token"].ToString());
             }
             catch (System.Security.Cryptography.CryptographicException)
             {
@@ -63,10 +70,8 @@ public static class AccountEndpoints
             if (Users.FindById(id) is { } user)
                 user.EmailConfirmed = true;
 
-            return Results.Redirect("/login?confirmed=1&returnUrl=" + Uri.EscapeDataString(IsLocalPath(returnUrl) ? returnUrl! : "/"));
+            return Results.Redirect("/login?confirmed=1&returnUrl=" + Uri.EscapeDataString(IsLocalPath(returnUrl) ? returnUrl : "/"));
         });
-
-        // ---------------------------------------------------------------- sign in
 
         app.MapGet("/login", (HttpContext http, IAntiforgery antiforgery, string? returnUrl, string? confirmed) =>
             Pages.Login(antiforgery.GetAndStoreTokens(http), IsLocalPath(returnUrl) ? returnUrl! : "/",

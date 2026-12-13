@@ -19,7 +19,7 @@ var app = builder.Build();
 // The order matters. Each step sees only what the steps before it did.
 app.UseExceptionHandler();      // turns an unexpected error into a 500 without the details
 app.UseStatusCodePages();       // gives a 401 or 403 a body, like the one an error above gets
-app.UseCors();                  // before authentication, or the browser's pre-flight request gets a 401
+app.UseCors();                  // before authorization, or the browser's pre-flight request gets a 401
 app.UseAuthentication();        // reads the token and sets HttpContext.User
 app.UseMiddleware<CallerLogMiddleware>();   // after authentication, so it knows who called
 app.UseAuthorization();         // applies the attributes and the fallback policy

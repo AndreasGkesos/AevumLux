@@ -81,6 +81,7 @@
         <StackPanel x:Name="Web" Spacing="10">
         <TextBlock Style="{StaticResource Body}" Text="In a third terminal, inside MyAuth:" />
         <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet new web -n WebApp -f net10.0&#10;cd WebApp&#10;dotnet add package Microsoft.AspNetCore.Authentication.OpenIdConnect --version 10.0.16&#10;dotnet add package Microsoft.Bcl.Cryptography --version 10.0.16" />
+        <controls:CodeSample Caption="New file: WebApp/Login.cs" File="auth-code-pkce\WebApp\Login.cs" />
         <controls:CodeSample Caption="Replace: WebApp/Program.cs" File="auth-code-pkce\WebApp\Program.cs" />
         <TextBlock Style="{StaticResource Body}" Text="Login.cs holds the sign-in settings, the ones you change for your own provider, and Program.cs the pages. The library does the protocol work. AddCookie is your app's own session, and AddOpenIdConnect signs the user in when there is none. This app has a server, so it uses the client &quot;my-web&quot; with its secret, as well as PKCE. To debug it in Flow Simulator, use Client ID my-web and Client secret my-web-secret." />
         <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
@@ -88,7 +89,7 @@
         </StackPanel>
         <StackPanel x:Name="Spa" Spacing="10" Visibility="Collapsed">
         <TextBlock Style="{StaticResource Body}" Text="In a third terminal, inside MyAuth. A browser app has no client secret: anyone can read its code." />
-        <controls:CodeSample Caption="In a terminal (PowerShell)" Text='mkdir Spa\src&#10;cd Spa&#10;npm init -y&#10;npm pkg set type=module scripts.dev="vite --port 7890 --strictPort"&#10;npm install oidc-client-ts&#10;npm install -D vite@6 typescript@5' />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text='mkdir Spa\src&#10;cd Spa&#10;npm init -y&#10;npm pkg set type=module scripts.dev="vite --port 7890 --strictPort"&#10;npm install oidc-client-ts@3&#10;npm install -D vite@6 typescript@5' />
         <TextBlock Style="{StaticResource Body}" Text="index.html goes in the Spa folder itself, not in src. The three .ts files go in src:&#10;Spa/index.html&#10;Spa/src/auth.ts&#10;Spa/src/api.ts&#10;Spa/src/main.ts&#10;If the browser shows 404, index.html is in the wrong place or was saved as index.html.txt." />
         <controls:CodeSample Caption="New file: Spa/index.html" File="auth-code-pkce\Spa\index.html" />
         <controls:CodeSample Caption="New file: Spa/src/auth.ts" File="auth-code-pkce\Spa\src\auth.ts" />

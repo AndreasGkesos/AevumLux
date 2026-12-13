@@ -37,8 +37,9 @@
         <TextBlock Style="{StaticResource Body}" Text="What happens when an access token runs out, and the app renews it without bothering the user." />
         <controls:FlowDiagram File="refresh-token.png" />
         <TextBlock Style="{StaticResource Heading}" Text="1. Change the identity server" />
-        <TextBlock Style="{StaticResource Body}" Text="It already issues refresh tokens: the client may use the flow, and the app asks for offline_access. Set how long tokens last. In IdentityServer/Program.cs, paste these lines inside AddServer, just above options.UseAspNetCore():&#10;Then stop the server with Ctrl+C and start it again. Restart the API too (Ctrl+C, dotnet run), so it uses the new server's keys." />
+        <TextBlock Style="{StaticResource Body}" Text="It already issues refresh tokens: the client may use the flow, and the app asks for offline_access. Set how long tokens last. In IdentityServer/Program.cs, paste these lines inside AddServer, just above options.UseAspNetCore():" />
         <controls:CodeSample Caption="Add to: IdentityServer/Program.cs" File="refresh-token\IdentityServer\Lifetimes.cs.txt" />
+        <TextBlock Style="{StaticResource Body}" Text="Then stop the server with Ctrl+C and start it again. Restart the API too (Ctrl+C, dotnet run), so it uses the new server's keys." />
         <TextBlock Style="{StaticResource Body}" Text="OpenIddict rotates refresh tokens by default: each use returns a new one and retires the old one, with a 30 second grace period for retries. In Duende IdentityServer you choose it with RefreshTokenUsage = OneTimeOnly; its default reuses the token." />
         <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
         <TextBlock Style="{StaticResource Heading}" Text="2. Test your server with Flow Simulator" />

@@ -59,6 +59,27 @@ public static class Pages
             """);
     }
 
+    // Opening the confirmation link only shows this page. The account is confirmed by the button, a POST:
+    // a mail scanner that opens every link in an email then can't confirm anything by itself.
+    public static IResult ConfirmEmail(string token, string returnUrl) => Page("Confirm your email", $"""
+        <form method="post" action="/confirm">
+          <input type="hidden" name="token" value="{H(token)}">
+          <input type="hidden" name="returnUrl" value="{H(returnUrl)}">
+          <p>One more click to finish creating your account.</p>
+          <button>Confirm</button>
+        </form>
+        """);
+
+    // Shown when a sign-out request arrives without an id_token_hint: nothing proves the person asked for it.
+    public static IResult ConfirmSignOut(AntiforgeryTokenSet token, IEnumerable<KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>> original) => Page("Sign out?", $"""
+        <form method="post" action="/connect/logout">
+          <input type="hidden" name="{token.FormFieldName}" value="{token.RequestToken}">
+          {string.Concat(original.Select(p => $"<input type='hidden' name='{H(p.Key)}' value='{H(p.Value.ToString())}'>"))}
+          <p>Do you want to sign out?</p>
+          <button>Sign out</button>
+        </form>
+        """);
+
     public static IResult Outbox()
     {
         List<Mail.Message> sent;

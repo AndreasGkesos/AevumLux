@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using OpenIddict.Abstractions;
@@ -67,13 +68,23 @@ public static class OAuthEndpoints
             return Results.SignIn(principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         });
 
-        // Sign-out. OpenIddict has already checked id_token_hint and that post_logout_redirect_uri is registered.
+        // Sign-out. OpenIddict has already checked that post_logout_redirect_uri is registered.
         // Two sessions end here: this server's own cookie, and (through OpenIddict) the request itself.
-        // The app ends its own session before it sends the browser here.
-        // A full server also asks "Do you want to sign out?" when the request has no id_token_hint,
-        // so another site can't sign people out by embedding this address.
-        app.MapMethods("/connect/logout", ["GET", "POST"], async (HttpContext http) =>
+        // The app ends its own session before it sends the browser here, with id_token_hint.
+        app.MapMethods("/connect/logout", ["GET", "POST"], async (HttpContext http, IAntiforgery antiforgery) =>
         {
+            var request = http.GetOpenIddictServerRequest()!;
+
+            // Without id_token_hint nothing proves the person asked for this: another site could point an
+            // image at this address. Ask first, and accept only the answer from our own page.
+            if (string.IsNullOrEmpty(request.IdTokenHint))
+            {
+                if (http.Request.Method == "GET")
+                    return Pages.ConfirmSignOut(antiforgery.GetAndStoreTokens(http), http.Request.Query);
+                if (!await antiforgery.IsRequestValidAsync(http))
+                    return Results.BadRequest();
+            }
+
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
 
             // OpenIddict redirects to post_logout_redirect_uri, or to "/" when the app sent none.

@@ -1,8 +1,7 @@
 // An identity server for services, with no users and no login page. Run: dotnet run (http://localhost:5200)
-using System.Security.Claims;
+// Program.cs sets the server up. Seed.cs registers the APIs, scopes and programs. Endpoints.cs has the one address a service needs, the token endpoint.
 using Microsoft.AspNetCore;
 using Microsoft.EntityFrameworkCore;
-using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -22,7 +21,7 @@ builder.Services.AddOpenIddict()
     {
         options.SetTokenEndpointUris("/connect/token");   // the only endpoint a service needs
         options.AllowClientCredentialsFlow();
-        options.RegisterScopes("api");
+        options.RegisterScopes("api", "api2");
 
         options.AddEphemeralEncryptionKey().AddEphemeralSigningKey();   // use certificates in production
         options.DisableAccessTokenEncryption();                         // readable, signed JWTs
@@ -34,49 +33,7 @@ builder.Services.AddOpenIddict()
 
 var app = builder.Build();
 
-// What you would set up in an admin screen: the API's scope and the service's credentials.
-using (var scope = app.Services.CreateScope())
-{
-    var services = scope.ServiceProvider;
-
-    await services.GetRequiredService<IOpenIddictScopeManager>().CreateAsync(new OpenIddictScopeDescriptor
-    {
-        Name = "api",
-        Resources = { "api" },   // becomes the token's "aud"
-    });
-
-    await services.GetRequiredService<IOpenIddictApplicationManager>().CreateAsync(new OpenIddictApplicationDescriptor
-    {
-        ClientId = "my-worker",
-        // OpenIddict stores only a hash of this. In real life, generate a long random one.
-        ClientSecret = "my-worker-secret",
-        ClientType = ClientTypes.Confidential,
-        Permissions =
-        {
-            Permissions.Endpoints.Token,
-            Permissions.GrantTypes.ClientCredentials,
-            Permissions.Prefixes.Scope + "api",
-        },
-    });
-}
-
-// OpenIddict has already checked the client_id, the secret and the scopes when this runs.
-app.MapPost("/connect/token", async (HttpContext http, IOpenIddictScopeManager scopes) =>
-{
-    var request = http.GetOpenIddictServerRequest()!;
-
-    // There is no user: the token is about the service itself.
-    var identity = new ClaimsIdentity(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
-    identity.SetClaim(Claims.Subject, request.ClientId);
-    identity.SetScopes(request.GetScopes());
-
-    var resources = new List<string>();
-    await foreach (var resource in scopes.ListResourcesAsync(identity.GetScopes()))
-        resources.Add(resource);
-    identity.SetResources(resources);
-    identity.SetDestinations(_ => [Destinations.AccessToken]);
-
-    return Results.SignIn(new ClaimsPrincipal(identity), authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
-});
+await app.SeedAsync();      // Seed.cs: the APIs, scopes and programs
+app.MapEndpoints();         // Endpoints.cs: the token endpoint
 
 app.Run();

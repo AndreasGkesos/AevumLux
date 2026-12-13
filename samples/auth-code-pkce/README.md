@@ -1,6 +1,6 @@
 # Authorization Code + PKCE: build it yourself
 
-The code from the Flow Explanations guide, as runnable projects. Test users: `alice` /
+The code from the Authorization Code + PKCE guide on the Flow Guides page, as runnable projects. Test users: `alice` /
 `alice-password` and `bob` / `bob-password`.
 
 | Folder | What it is | Run | Address |

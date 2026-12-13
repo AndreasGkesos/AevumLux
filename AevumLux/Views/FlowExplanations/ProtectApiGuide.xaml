@@ -1,0 +1,127 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="AevumLux.Views.FlowExplanations.ProtectApiGuide"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:AevumLux.Controls">
+
+    <!-- The code shown comes from the projects under samples/protect-api. -->
+    <UserControl.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+            <Setter Property="FontSize" Value="21" />
+            <Setter Property="Margin" Value="0,16,0,0" />
+        </Style>
+        <Style x:Key="Sub" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+        </Style>
+        <Style x:Key="Check" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="10">
+        <TextBlock Style="{StaticResource Body}" Text="You have a token with scopes, and now you want your API to accept it, and to let each caller do only what they should. This guide builds an orders API with controllers and shows the pieces in the order you meet them: checking the token (Authentication.cs), deciding what the caller may do (the Authorize attribute, scopes, roles, policies, a check per object), a middleware, and a client that calls the API. The code is the sample under samples/protect-api, which was compiled and run, with every answer below produced by it." />
+        <TextBlock Style="{StaticResource Heading}" Text="What to get right" />
+        <TextBlock Style="{StaticResource Sub}" Text="Checking the token (authentication)" />
+        <TextBlock Style="{StaticResource Body}" Text="• Check everything about the token, on every request: the signature, iss (the identity server you expect), aud (this API), exp and the type. AddJwtBearer does it from four settings: Authority, Audience, ValidTypes and the clock skew.&#10;• aud is what stops a token for another API, or an ID token, from working here. Don't switch Audience validation off to make an error go away.&#10;• Leave the default clock skew (five minutes) only if you need it. Five minutes means a token is accepted that long after it expired.&#10;• Say which claims hold the name and the role (NameClaimType, RoleClaimType), and keep MapInboundClaims off so the names are the ones your provider sends. Otherwise Authorize(Roles = ...) silently never matches.&#10;• Use HTTPS for the API and for the metadata address. Never log a token: whoever can read the log can use it." />
+        <TextBlock Style="{StaticResource Sub}" Text="Deciding what the caller may do (authorization)" />
+        <TextBlock Style="{StaticResource Body}" Text="• Secure by default: make &quot;a valid token&quot; the rule for every endpoint with a fallback policy, and mark the rare public endpoint [AllowAnonymous]. Forgetting an attribute then leaves an endpoint closed, not open.&#10;• Name policies for what they mean (orders.read, admin), define them once, in Policies.cs, and use the names in the attributes. The controller then doesn't know how a rule is checked, and changing the rule touches one place.&#10;• A scope says what kind of thing the token may do. A role says what kind of person this is. Neither says which order. Check ownership on every object you return or change: that missing check is the most common hole in real APIs.&#10;• Take the caller from the token, never from the request. The owner of a new order is the token's sub, not a field in the body.&#10;• Several [Authorize] attributes must all pass. A role or a scope in the token is a claim the identity server decided: the API trusts it, and never a value the client sends.&#10;• Answer 401 when the token isn't accepted and 403 when it is but isn't enough. For someone else's object, 404 hides that it exists.&#10;• Validate the body: an [ApiController] answers 400 for input that breaks the rules of its model." />
+        <TextBlock Style="{StaticResource Sub}" Text="Middleware, and the client" />
+        <TextBlock Style="{StaticResource Body}" Text="• Order matters in Program.cs: error handling, CORS, authentication, your middleware, authorization. Each step only sees what the steps before it did.&#10;• Middleware is for things that apply to every request, such as logging who called and how it ended. Decisions about what someone may do belong in policies and attributes, where the endpoint says what it needs.&#10;• A client keeps its token until just before it expires and asks for a new one then, instead of asking on every call. A DelegatingHandler does that in one place. Set a timeout, keep the secret out of source control, and don't retry a 403: nothing will change." />
+        <TextBlock Style="{StaticResource Heading}" Text="The flow at a glance" />
+        <TextBlock Style="{StaticResource Body}" Text="The first call makes the API fetch the signing keys. After that it needs no contact with the identity server: it checks each token with the keys it already has." />
+        <controls:FlowDiagram File="protect-api.png" />
+        <TextBlock Style="{StaticResource Heading}" Text="Before you start" />
+        <TextBlock Style="{StaticResource Body}" Text="• The .NET 10 SDK (check with: dotnet --list-sdks)&#10;• Microsoft.Bcl.Cryptography is added only to replace an older copy that has a known security flaw" />
+        <TextBlock Style="{StaticResource Body}" Text="You'll run two programs, then run the client, so use a separate terminal window for each:&#10;identity server http://localhost:5200 · API http://localhost:5100" />
+        <TextBlock Style="{StaticResource Heading}" Text="1. Build the identity server" />
+        <TextBlock Style="{StaticResource Body}" Text="It issues the tokens the API checks. It is the server from the Authorization Code + PKCE guide, and Seed.cs says what it protects: two APIs, orders-api (the one you build here) with the scopes orders.read and orders.write, and billing-api, another API that this guide does not build, with the scope billing.read. The API's name becomes aud in its tokens. Three clients are allowed different scopes: my-app (a person signing in, orders only), reporting-job (a program, orders.read only) and my-service (a program, all three). Alice also gets a role claim. Read the comment at the top of Seed.cs first." />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="mkdir MyAuth&#10;cd MyAuth&#10;dotnet new web -n IdentityServer -f net10.0&#10;cd IdentityServer&#10;dotnet add package OpenIddict.AspNetCore --version 7.10.1&#10;dotnet add package OpenIddict.EntityFrameworkCore --version 7.10.1&#10;dotnet add package Microsoft.EntityFrameworkCore.InMemory --version 10.0.16&#10;dotnet add package Microsoft.Bcl.Cryptography --version 10.0.16" />
+        <controls:CodeSample Caption="New file: IdentityServer/Users.cs" File="protect-api\IdentityServer\Users.cs" />
+        <controls:CodeSample Caption="New file: IdentityServer/LoginPage.cs" File="protect-api\IdentityServer\LoginPage.cs" />
+        <controls:CodeSample Caption="New file: IdentityServer/Seed.cs" File="protect-api\IdentityServer\Seed.cs" />
+        <controls:CodeSample Caption="New file: IdentityServer/Endpoints.cs" File="protect-api\IdentityServer\Endpoints.cs" />
+        <controls:CodeSample Caption="Replace: IdentityServer/Program.cs" File="protect-api\IdentityServer\Program.cs" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="Open http://localhost:5200/.well-known/openid-configuration: a JSON document with an issuer and a jwks_uri." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Heading}" Text="2. Build the API" />
+        <TextBlock Style="{StaticResource Body}" Text="In a second terminal, inside MyAuth. The API is a controller project, with a few small files next to Program.cs." />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet new web -n Api -f net10.0&#10;cd Api&#10;dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer --version 10.0.16&#10;dotnet add package Microsoft.Bcl.Cryptography --version 10.0.16&#10;mkdir Controllers, Authorization, Middleware" />
+        <TextBlock Style="{StaticResource Sub}" Text="The data" />
+        <TextBlock Style="{StaticResource Body}" Text="Orders live in memory so the example stays short. NewOrder is what a caller may send: the owner is not in it." />
+        <controls:CodeSample Caption="New file: Api/Orders.cs" File="protect-api\Api\Orders.cs" />
+        <TextBlock Style="{StaticResource Sub}" Text="The rules" />
+        <TextBlock Style="{StaticResource Body}" Text="A requirement is a question, and a handler answers it. ScopeRequirement asks &quot;does the token carry this scope?&quot;. OrderOwnerRequirement asks &quot;may this caller use this order?&quot; and is answered with the order in hand." />
+        <controls:CodeSample Caption="New file: Api/Authorization/ScopeRequirement.cs" File="protect-api\Api\Authorization\ScopeRequirement.cs" />
+        <controls:CodeSample Caption="New file: Api/Authorization/OrderOwnerRequirement.cs" File="protect-api\Api\Authorization\OrderOwnerRequirement.cs" />
+        <TextBlock Style="{StaticResource Sub}" Text="The middleware" />
+        <controls:CodeSample Caption="New file: Api/Middleware/CallerLogMiddleware.cs" File="protect-api\Api\Middleware\CallerLogMiddleware.cs" />
+        <TextBlock Style="{StaticResource Sub}" Text="The controllers" />
+        <TextBlock Style="{StaticResource Body}" Text="Read OrdersController from top to bottom: each action says what it needs in one attribute, and the object-level check is in the action that needs it." />
+        <controls:CodeSample Caption="New file: Api/Controllers/InfoController.cs" File="protect-api\Api\Controllers\InfoController.cs" />
+        <controls:CodeSample Caption="New file: Api/Controllers/OrdersController.cs" File="protect-api\Api\Controllers\OrdersController.cs" />
+        <TextBlock Style="{StaticResource Sub}" Text="Replace Program.cs" />
+        <TextBlock Style="{StaticResource Body}" Text="Open Program.cs, delete everything and paste this. Program.cs keeps the order of the steps. Authentication.cs says who is calling, and Policies.cs what they may do." />
+        <controls:CodeSample Caption="New file: Api/Authentication.cs" File="protect-api\Api\Authentication.cs" />
+        <controls:CodeSample Caption="New file: Api/Authorization/Policies.cs" File="protect-api\Api\Authorization\Policies.cs" />
+        <controls:CodeSample Caption="Replace: Api/Program.cs" File="protect-api\Api\Program.cs" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="In another terminal: curl.exe -i http://localhost:5100/api/health answers 200, and curl.exe -i http://localhost:5100/api/orders answers 401 with a WWW-Authenticate: Bearer header. The terminal of the API prints one line for each, from the middleware." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Sub}" Text="The same rules in a minimal API" />
+        <TextBlock Style="{StaticResource Body}" Text="Without controllers it's the same policies, attached to the endpoint instead of an attribute:" />
+        <controls:CodeSample Caption="Minimal API version" Text="app.MapGet(&quot;/api/orders&quot;, (HttpContext http, OrderStore store) =&gt; store.ForOwner(http.User.FindFirst(&quot;sub&quot;)!.Value))&#10;   .RequireAuthorization(&quot;orders.read&quot;);&#10;&#10;app.MapGet(&quot;/api/health&quot;, () =&gt; new { status = &quot;ok&quot; })&#10;   .AllowAnonymous();" />
+        <TextBlock Style="{StaticResource Heading}" Text="3. Get a token and call it" />
+        <TextBlock Style="{StaticResource Body}" Text="Two ways to get a token. For a person, use Flow Simulator with these values, sign in as alice (password alice-password) or bob (bob-password), and copy the access token from the result:" />
+        <controls:CodeSample Caption="Values for Flow Simulator" Text="Flow:          Authorization Code + PKCE&#10;Issuer URL:    http://localhost:5200&#10;Client ID:     my-app&#10;Redirect URI:  http://localhost:7890/callback&#10;Scope:         orders.read orders.write&#10;Client secret: (leave empty)" />
+        <TextBlock Style="{StaticResource Body}" Text="For a program, ask for one yourself (the quotes keep both scopes together):" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="curl.exe -s -X POST http://localhost:5200/connect/token -d grant_type=client_credentials -d client_id=my-service -d client_secret=my-service-secret -d &quot;scope=orders.read orders.write&quot;" />
+        <TextBlock Style="{StaticResource Body}" Text="Paste the access token into JWT Decoder: you'll see aud orders-api, scope, sub and, for alice, role admin. (A scope belongs to one API, and the API's name is the aud. Ask my-service for billing.read and the token says aud billing-api instead.) Then call the API, with the token in place of PASTE-IT-HERE:" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="curl.exe -i http://localhost:5100/api/me -H &quot;Authorization: Bearer PASTE-IT-HERE&quot;&#10;curl.exe -i http://localhost:5100/api/orders -H &quot;Authorization: Bearer PASTE-IT-HERE&quot;&#10;curl.exe -i http://localhost:5100/api/orders/all -H &quot;Authorization: Bearer PASTE-IT-HERE&quot;" />
+        <TextBlock Style="{StaticResource Body}" Text="What each caller gets (all with orders.read and orders.write):" />
+        <controls:CodeSample Caption="Expected answers" Text="                  own orders   others' order   create   delete   /all&#10;alice (admin)     200          200             201      204      200&#10;bob               200          404             201      403      403&#10;my-service        200          404             201      403      403&#10;reporting-job     200          404             403      403      403&#10;no token          401          401             401      401      401" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="alice's /api/me shows roles: [&quot;admin&quot;] and /api/orders/all answers 200. bob's /api/orders shows only his own order, /api/orders/1 (alice's) answers 404 and /api/orders/all answers 403. A token that asked only for orders.read can't POST, even alice's: 403." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Heading}" Text="4. Build the client" />
+        <TextBlock Style="{StaticResource Body}" Text="A program that calls an API as itself. In a third terminal, inside MyAuth, with the other two still running:" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet new console -n Client -f net10.0&#10;cd Client" />
+        <controls:CodeSample Caption="New file: Client/AccessTokenHandler.cs" File="protect-api\Client\AccessTokenHandler.cs" />
+        <controls:CodeSample Caption="Replace: Client/Program.cs" File="protect-api\Client\Program.cs" />
+        <controls:CodeSample Caption="In a terminal (PowerShell)" Text="dotnet run" />
+        <Border Style="{StaticResource Check}"><StackPanel Spacing="4"><TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" Text="You should now see" /><TextBlock Style="{StaticResource Body}" Text="Ten lines, one per call: reporting-job reads (200) and can't create (403); my-service creates (201), is told off for an empty order (400), lists its own orders, can't delete or list all (403 twice); my-service's billing-api token is a real token for another API, so the orders API answers 401; a call with no token gets 401, and /api/health works without one (200)." /></StackPanel></Border>
+        <TextBlock Style="{StaticResource Body}" Text="In a real program register the HttpClient through IHttpClientFactory, with the handler added to it, instead of creating it by hand as this short example does. A web app that calls an API on behalf of the signed-in person has no handler to write: it takes the token from its session, as in the Authorization Code + PKCE guide." />
+        <TextBlock Style="{StaticResource Heading}" Text="5. How a request is decided" />
+        <TextBlock Style="{StaticResource Sub}" Text="In order" />
+        <TextBlock Style="{StaticResource Body}" Text="1. CORS (browser apps only): the pre-flight request is answered without a token.&#10;2. Authentication: the token is read and checked. If it's bad, nothing after this runs: 401, with the reason in the WWW-Authenticate header.&#10;3. Your middleware sees who called.&#10;4. Authorization: the policy of the endpoint, or the fallback, is applied. A scope or role that is missing gives 403.&#10;5. The model is bound and checked: a bad body gives 400.&#10;6. The action runs. Object-level checks happen inside it: someone else's order gives 404." />
+        <TextBlock Style="{StaticResource Heading}" Text="6. When it fails" />
+        <TextBlock Style="{StaticResource Body}" Text="Read the WWW-Authenticate header of a 401 (curl.exe -i, or the Network tab with F12): it names the reason, such as The audience 'empty' is invalid. Paste the token into JWT Decoder to see what it holds." />
+        <TextBlock Style="{StaticResource Sub}" Text="401: the audience is invalid or empty" />
+        <TextBlock Style="{StaticResource Body}" Text="The token has no aud, or another one. A token only gets aud orders-api when it asked for a scope that belongs to that API (orders.read or orders.write). A token for profile alone, or an ID token, has none. A token for billing.read has aud billing-api: genuine, from the same server, and still refused here, because it was made for another API." />
+        <TextBlock Style="{StaticResource Sub}" Text="401: the issuer is invalid" />
+        <TextBlock Style="{StaticResource Body}" Text="The iss in the token isn't the Authority setting. Compare them character by character: http or https, a trailing slash, the port." />
+        <TextBlock Style="{StaticResource Sub}" Text="401: the signature is invalid, or the keys can't be found" />
+        <TextBlock Style="{StaticResource Body}" Text="The token came from another server, or the identity server was restarted, which makes new keys. Get a new token. If the API can't reach the Authority, the first call fails; the API's terminal says why." />
+        <TextBlock Style="{StaticResource Sub}" Text="401: the token is expired" />
+        <TextBlock Style="{StaticResource Body}" Text="Get a new one. If a client sees this often, it isn't renewing its token before it expires: see AccessTokenHandler. A server and an API with clocks minutes apart have the same symptom." />
+        <TextBlock Style="{StaticResource Sub}" Text="403 on everything, though the token has the scope" />
+        <TextBlock Style="{StaticResource Body}" Text="The policy reads another claim than the one your provider sends. This sample reads scope; Microsoft Entra sends scp, and ScopeHandler reads both. Look at the claims in JWT Decoder and compare with the handler." />
+        <TextBlock Style="{StaticResource Sub}" Text="403 on an admin endpoint, though the token has a role" />
+        <TextBlock Style="{StaticResource Body}" Text="RoleClaimType names a claim your token doesn't have. This sample's tokens use role; Entra uses roles. If MapInboundClaims is left on, the role claim is renamed and never matches." />
+        <TextBlock Style="{StaticResource Sub}" Text="404 for an order that exists" />
+        <TextBlock Style="{StaticResource Body}" Text="It is someone else's. Compare the sub in the token with the order's owner. A token for a program has sub equal to its client id." />
+        <TextBlock Style="{StaticResource Sub}" Text="A browser app gets a CORS error" />
+        <TextBlock Style="{StaticResource Body}" Text="The API doesn't allow the app's origin, or UseCors comes after UseAuthentication: the pre-flight request has no token and is answered 401. Check both in Program.cs." />
+        <TextBlock Style="{StaticResource Sub}" Text="500 when creating an order" />
+        <TextBlock Style="{StaticResource Body}" Text="The API's terminal has the exception. For this sample it was once validation attributes on a record: they belong on the constructor parameters, as in NewOrder." />
+        <TextBlock Style="{StaticResource Heading}" Text="7. Before using this for real" />
+        <TextBlock Style="{StaticResource Body}" Text="• HTTPS everywhere, and remove RequireHttpsMetadata = false.&#10;• A database for the data, and an id for each owner that is the identity server's sub.&#10;• Rate limiting on the API, and a limit on the size of a request body.&#10;• Decide what a 404 or a 403 gives away for each of your objects.&#10;• Log failed authorization (the middleware shows where), never the token.&#10;• Keep tokens short-lived. A role changed at the identity server only reaches the API with the next token.&#10;• Version your API, and publish what each scope allows, so client authors ask for the least they need.&#10;• For machine clients, secrets in a vault or certificates, rotated." />
+    </StackPanel>
+</UserControl>

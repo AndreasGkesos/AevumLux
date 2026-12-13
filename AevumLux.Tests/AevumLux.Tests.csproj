@@ -19,5 +19,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AevumLux.Core\AevumLux.Core.csproj" />
+
+    <!-- The bundled test identity server is built first, so the integration tests can start it.
+         It targets .NET 10 and is only run, never referenced, hence the two flags. -->
+    <ProjectReference Include="..\AevumLux.TestIdentityServer\AevumLux.TestIdentityServer.csproj"
+                      ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="TestIdpDll" Value="$(MSBuildThisFileDirectory)..\AevumLux.TestIdentityServer\bin\$(Configuration)\net10.0\AevumLux.TestIdentityServer.dll" />
   </ItemGroup>
 </Project>

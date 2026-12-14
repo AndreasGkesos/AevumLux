@@ -21,7 +21,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <Company>Andreas Gkesos</Company>
     <Product>AevumLux</Product>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>

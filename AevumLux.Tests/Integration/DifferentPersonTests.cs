@@ -5,9 +5,13 @@ namespace AevumLux.Tests.Integration;
 
 /// <summary>The person a client signs in comes from that client's scenario file, not from the server.</summary>
 [Collection(AnotherPersonCollection.Name)]
-public class DifferentPersonTests(AnotherPersonIdp idp)
+public class DifferentPersonTests(AnotherPersonIdp idp) : IDisposable
 {
-    private IdpClient NewClient() => new(idp.BaseUrl);
+    private readonly Cleanup _cleanup = new();
+
+    public void Dispose() => _cleanup.Dispose();
+
+    private IdpClient NewClient() => _cleanup.Track(new IdpClient(idp.BaseUrl));
 
     [Fact]
     public async Task The_tokens_describe_the_person_the_scenario_file_names()
@@ -61,31 +65,11 @@ public class DifferentPersonTests(AnotherPersonIdp idp)
     private Task<(HttpStatusCode Status, System.Text.Json.JsonElement Body)> PollDeviceAsync(string deviceCode) =>
         NewClient().PostFormAsync("/connect/token", ("grant_type", DeviceGrant), ("client_id", "dc-happy-path"), ("device_code", deviceCode));
 
-    /// <summary>Signs in on the verification page as the given person. Returns the page the sign-in leads to.</summary>
-    private async Task<string> SignInOnVerificationPageAsync(string userCode, string username, string password, HttpClient phone)
-    {
-        var login = await phone.PostAsync($"{idp.BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["username"] = username, ["password"] = password, ["user_code"] = userCode,
-        }));
-        return login.Headers.Location is null
-            ? await login.Content.ReadAsStringAsync()
-            : await (await phone.GetAsync(new Uri(new Uri(idp.BaseUrl), login.Headers.Location))).Content.ReadAsStringAsync();
-    }
-
     [Fact]
     public async Task The_device_flow_signs_in_the_person_the_scenario_file_names()
     {
         var (deviceCode, userCode) = await StartDeviceFlowAsync();
-        using var phone = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() });
-
-        var page = await SignInOnVerificationPageAsync(userCode, "alice", "alice-password", phone);
-        var token = Regex.Match(page, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-        Assert.NotEmpty(token);
-        await phone.PostAsync($"{idp.BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["user_code"] = userCode, ["decision"] = "allow", ["__RequestVerificationToken"] = token,
-        }));
+        await NewClient().VerifyAsync(userCode, "alice", "alice-password", "allow");
         var (status, body) = await PollDeviceAsync(deviceCode);
 
         Assert.Equal(HttpStatusCode.OK, status);
@@ -96,9 +80,7 @@ public class DifferentPersonTests(AnotherPersonIdp idp)
     public async Task The_old_default_person_cannot_sign_in_on_the_verification_page_when_the_file_names_someone_else()
     {
         var (deviceCode, userCode) = await StartDeviceFlowAsync();
-        using var phone = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() });
-
-        var page = await SignInOnVerificationPageAsync(userCode, "test-user", "test-password", phone);
+        var page = await NewClient().SignInOnVerificationPageAsync(userCode, "test-user", "test-password");
         var (_, body) = await PollDeviceAsync(deviceCode);
 
         Assert.Contains("Incorrect username, password, or code", page);

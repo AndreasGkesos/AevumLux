@@ -4,15 +4,19 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AevumLux.Tests;
 
-public class TokenValidationServiceTests
+public class TokenValidationServiceTests : IDisposable
 {
     private readonly TestTokens _tokens = new();
+    private readonly HttpClient _http;
     private readonly TokenValidationService _service;
 
     public TokenValidationServiceTests()
     {
-        _service = new TokenValidationService(new HttpClient(new FakeJwksHandler(_tokens.Jwks())), NullLogger<TokenValidationService>.Instance);
+        _http = new HttpClient(new FakeJwksHandler(_tokens.Jwks()));
+        _service = new TokenValidationService(_http, NullLogger<TokenValidationService>.Instance);
     }
+
+    public void Dispose() => _http.Dispose();
 
     private Task<TokenValidationResult> Validate(string token, string issuer = TestTokens.Issuer, string? audience = "api") =>
         _service.ValidateAsync(token, TestTokens.JwksUri, issuer, audience);

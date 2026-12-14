@@ -114,13 +114,40 @@ public sealed class TestIdpCollection : ICollectionFixture<TestIdp>
 }
 
 /// <summary>What a client of the server does, step by step, with the redirects left for the test to read.</summary>
-public sealed class IdpClient(string baseUrl)
+public sealed class IdpClient(string baseUrl) : IDisposable
 {
     public const string RedirectUri = "http://localhost:7890/callback";
 
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() });
 
     public string BaseUrl { get; } = baseUrl;
+
+    public void Dispose() => _http.Dispose();
+
+    /// <summary>Signs in on the device verification page, as a person on their phone. Returns the page the sign-in leads to: the "Allow" page, or the sign-in page again with its error.</summary>
+    public async Task<string> SignInOnVerificationPageAsync(string userCode, string username, string password)
+    {
+        var login = await _http.PostAsync($"{BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["username"] = username, ["password"] = password, ["user_code"] = userCode,
+        }));
+        return login.Headers.Location is null
+            ? await login.Content.ReadAsStringAsync()
+            : await (await _http.GetAsync(new Uri(new Uri(BaseUrl), login.Headers.Location))).Content.ReadAsStringAsync();
+    }
+
+    /// <summary>Signs in on the verification page, then presses Allow or Deny. Without the anti-forgery token the press must do nothing.</summary>
+    public async Task VerifyAsync(string userCode, string username, string password, string decision, bool sendToken = true)
+    {
+        var page = await SignInOnVerificationPageAsync(userCode, username, password);
+        var token = Regex.Match(page, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        Assert.NotEmpty(token);
+
+        await _http.PostAsync($"{BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["user_code"] = userCode, ["decision"] = decision, ["__RequestVerificationToken"] = sendToken ? token : "",
+        }));
+    }
 
     public async Task<(HttpStatusCode Status, JsonElement Body)> PostFormAsync(string path, params (string Key, string Value)[] fields)
     {
@@ -201,4 +228,18 @@ public sealed class IdpClient(string baseUrl)
     }
 
     public static string Error(JsonElement body) => body.ValueKind == JsonValueKind.Object && body.TryGetProperty("error", out var e) ? e.GetString()! : "";
+}
+
+/// <summary>Holds what a test creates and disposes it all when the test ends.</summary>
+public sealed class Cleanup : IDisposable
+{
+    private readonly List<IDisposable> _items = [];
+
+    public T Track<T>(T item) where T : IDisposable
+    {
+        _items.Add(item);
+        return item;
+    }
+
+    public void Dispose() => _items.ForEach(i => i.Dispose());
 }

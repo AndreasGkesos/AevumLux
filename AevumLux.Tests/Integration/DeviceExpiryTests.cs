@@ -12,7 +12,7 @@ public class DeviceExpiryTests(TestIdp idp)
     [Fact(Timeout = 60000)]
     public async Task The_expired_code_scenario_stops_working_after_twenty_seconds()
     {
-        var client = new IdpClient(idp.BaseUrl);
+        using var client = new IdpClient(idp.BaseUrl);
         var (status, started) = await client.PostFormAsync("/connect/device", ("client_id", "dc-expired"), ("scope", "api"));
         Assert.Equal(HttpStatusCode.OK, status);
 

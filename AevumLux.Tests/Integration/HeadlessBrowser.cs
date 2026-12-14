@@ -9,9 +9,16 @@ namespace AevumLux.Tests.Integration;
 /// Stands in for the sign-in popup: it does what a person would do on the test server's pages (sign in
 /// with the test credentials, press Allow), over plain HTTP, and reports back the way the real popup does.
 /// </summary>
-public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHandler
+public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHandler, IDisposable
 {
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() });
+    private readonly IdpClient _phone = new(baseUrl);
+
+    public void Dispose()
+    {
+        _http.Dispose();
+        _phone.Dispose();
+    }
 
     // In a query string, + stands for a space.
     private static string Decode(string text) => Uri.UnescapeDataString(text.Replace('+', ' '));
@@ -87,16 +94,6 @@ public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHand
     public async Task ShowInteractivePageAsync(Uri url, CancellationToken cancellationToken = default)
     {
         var userCode = UserCode ?? throw new InvalidOperationException("The test did not read the user code from the step.");
-        var login = await _http.PostAsync($"{baseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["username"] = "test-user", ["password"] = "test-password", ["user_code"] = userCode,
-        }), cancellationToken);
-        var page = await (await _http.GetAsync(new Uri(new Uri(baseUrl), login.Headers.Location!), cancellationToken)).Content.ReadAsStringAsync(cancellationToken);
-        var token = Regex.Match(page, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-
-        await _http.PostAsync($"{baseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["user_code"] = userCode, ["decision"] = Decline ? "deny" : "allow", ["__RequestVerificationToken"] = token,
-        }), cancellationToken);
+        await _phone.VerifyAsync(userCode, "test-user", "test-password", Decline ? "deny" : "allow");
     }
 }

@@ -10,9 +10,13 @@ namespace AevumLux.Tests.Integration;
 /// These are the cases Flow Simulator is built to show, so a change that breaks one is a regression.
 /// </summary>
 [Collection(TestIdpCollection.Name)]
-public class ScenarioTests(TestIdp idp)
+public class ScenarioTests(TestIdp idp) : IDisposable
 {
-    private IdpClient NewClient() => new(idp.BaseUrl);
+    private readonly Cleanup _cleanup = new();
+
+    public void Dispose() => _cleanup.Dispose();
+
+    private IdpClient NewClient() => _cleanup.Track(new IdpClient(idp.BaseUrl));
 
     // ---- Client Credentials
 
@@ -62,7 +66,8 @@ public class ScenarioTests(TestIdp idp)
     public async Task A_token_from_the_server_passes_the_apps_own_validator_using_the_servers_keys()
     {
         var (_, body) = await NewClient().ClientCredentialsAsync("cc-happy-path", "happy-path-secret", "api");
-        var service = new TokenValidationService(new HttpClient(), NullLogger<TokenValidationService>.Instance);
+        using var http = new HttpClient();
+        var service = new TokenValidationService(http, NullLogger<TokenValidationService>.Instance);
 
         var result = await service.ValidateAsync(
             body.GetProperty("access_token").GetString()!, idp.BaseUrl + "/.well-known/jwks", idp.BaseUrl + "/", "api");
@@ -343,40 +348,32 @@ public class ScenarioTests(TestIdp idp)
 
 /// <summary>The device flow: a code is shown, someone signs in and approves on another device, the first one polls.</summary>
 [Collection(TestIdpCollection.Name)]
-public class DeviceFlowTests(TestIdp idp)
+public class DeviceFlowTests(TestIdp idp) : IDisposable
 {
+    private readonly Cleanup _cleanup = new();
+
+    public void Dispose() => _cleanup.Dispose();
+
     private const string GrantType = "urn:ietf:params:oauth:grant-type:device_code";
 
-    private readonly IdpClient _device = new(idp.BaseUrl);
+    private IdpClient Device => _device ??= _cleanup.Track(new IdpClient(idp.BaseUrl));
+    private IdpClient? _device;
 
     private async Task<(string DeviceCode, string UserCode)> StartAsync(string clientId)
     {
-        var (status, body) = await _device.PostFormAsync("/connect/device", ("client_id", clientId), ("scope", "api"));
+        var (status, body) = await Device.PostFormAsync("/connect/device", ("client_id", clientId), ("scope", "api"));
         Assert.Equal(HttpStatusCode.OK, status);
         return (body.GetProperty("device_code").GetString()!, body.GetProperty("user_code").GetString()!);
     }
 
     private Task<(HttpStatusCode Status, System.Text.Json.JsonElement Body)> PollAsync(string clientId, string deviceCode) =>
-        _device.PostFormAsync("/connect/token", ("grant_type", GrantType), ("client_id", clientId), ("device_code", deviceCode));
+        Device.PostFormAsync("/connect/token", ("grant_type", GrantType), ("client_id", clientId), ("device_code", deviceCode));
 
     /// <summary>Signs in on the verification page, then presses Allow or Deny, like a person on their phone.</summary>
     private async Task DecideAsync(string userCode, string decision, bool sendToken = true)
     {
-        var handler = new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() };
-        using var phone = new HttpClient(handler);
-
-        var login = await phone.PostAsync($"{idp.BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["username"] = "test-user", ["password"] = "test-password", ["user_code"] = userCode,
-        }));
-        var page = await (await phone.GetAsync(new Uri(new Uri(idp.BaseUrl), login.Headers.Location!))).Content.ReadAsStringAsync();
-        var token = Regex.Match(page, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-        Assert.NotEmpty(token);
-
-        await phone.PostAsync($"{idp.BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["user_code"] = userCode, ["decision"] = decision, ["__RequestVerificationToken"] = sendToken ? token : "",
-        }));
+        using var phone = new IdpClient(idp.BaseUrl);
+        await phone.VerifyAsync(userCode, "test-user", "test-password", decision, sendToken);
     }
 
     [Fact]
@@ -408,15 +405,12 @@ public class DeviceFlowTests(TestIdp idp)
     public async Task A_wrong_password_on_the_verification_page_signs_nobody_in()
     {
         var (deviceCode, userCode) = await StartAsync("dc-happy-path");
-        using var phone = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() });
+        using var phone = new IdpClient(idp.BaseUrl);
 
-        var response = await phone.PostAsync($"{idp.BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["username"] = "test-user", ["password"] = "not-the-password", ["user_code"] = userCode,
-        }));
+        var page = await phone.SignInOnVerificationPageAsync(userCode, "test-user", "not-the-password");
         var (_, body) = await PollAsync("dc-happy-path", deviceCode);
 
-        Assert.Contains("Incorrect username, password, or code", await response.Content.ReadAsStringAsync());
+        Assert.Contains("Incorrect username, password, or code", page);
         Assert.Equal("authorization_pending", IdpClient.Error(body));
     }
 

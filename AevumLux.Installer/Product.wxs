@@ -20,11 +20,18 @@
     <!-- Install-time options, settable via the UI or command line (e.g. msiexec /i ... INSTALLDESKTOPSHORTCUT=0). -->
     <Property Id="INSTALLDESKTOPSHORTCUT" Value="1" Secure="yes" />
 
-    <!-- Where things get installed: Program Files\AevumLux\ with TestIdp\ as a subfolder,
-         same relative layout the app expects in dev (see TestIdpProcessService). -->
+    <!-- Where things get installed: Program Files\AevumLux\<version>\ with TestIdp\ as a subfolder,
+         same relative layout the app expects in dev (see TestIdpProcessService).
+         Each version has a folder of its own on purpose. Windows Installer decides which files to
+         write before it removes the old version, and it will not replace a file with one that has
+         a lower version number. When a new version had a lower-numbered file at the same path
+         (Windows App SDK 2.x did, for Microsoft.WinUI.dll), the file was skipped and then deleted
+         with the old version, and the app would not start. Separate folders cannot collide. -->
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="AevumLux">
-        <Directory Id="TESTIDPFOLDER" Name="TestIdp" />
+      <Directory Id="AEVUMLUXROOT" Name="AevumLux">
+        <Directory Id="INSTALLFOLDER" Name="$(var.ProductVersion)">
+          <Directory Id="TESTIDPFOLDER" Name="TestIdp" />
+        </Directory>
       </Directory>
     </StandardDirectory>
 

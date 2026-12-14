@@ -203,6 +203,25 @@ public class ScenarioTests(TestIdp idp)
     }
 
     [Theory]
+    [InlineData("openid api", false, false)]
+    [InlineData("openid profile api", true, false)]
+    [InlineData("openid email api", false, true)]
+    public async Task The_name_and_email_are_in_the_tokens_only_when_their_scope_was_asked_for(string scope, bool hasName, bool hasEmail)
+    {
+        var client = NewClient();
+        var (verifier, code) = await client.GetCodeAsync("ac-happy-path", scope);
+
+        var (_, body) = await client.ExchangeCodeAsync("ac-happy-path", code, verifier);
+
+        foreach (var token in new[] { "id_token", "access_token" })
+        {
+            var claims = IdpClient.Claims(body.GetProperty(token).GetString()!);
+            Assert.Equal(hasName, claims.TryGetProperty("name", out _));
+            Assert.Equal(hasEmail, claims.TryGetProperty("email", out _));
+        }
+    }
+
+    [Theory]
     [InlineData(null)]      // no PKCE at all
     [InlineData("plain")]   // the verifier itself travels in the address
     public async Task The_code_flow_needs_a_PKCE_challenge_and_refuses_the_plain_method(string? method)

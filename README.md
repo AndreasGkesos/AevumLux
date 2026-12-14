@@ -53,7 +53,6 @@ The code the guides show is in [`samples/`](samples), as projects that run: an O
 Known issues, most important first:
 
 - **The app is on .NET 8 and Windows App SDK 1.6**, which are no longer supported. The bundled test server and the guide samples are on .NET 10.
-- **The test server returns `name` and `email` without the `profile` or `email` scopes.** A real provider wouldn't, so don't rely on it there.
 - **Introspection guidance is incomplete.** An `active` token still needs its audience and scope checked.
 - **No summary of the steps.** The "In your app" notes are spread over the step cards, with no single copy that uses your values.
 - **Some provider errors only show in the sign-in window:** an error page sent with status 200, reached through a redirect, or shown after the login form is submitted.

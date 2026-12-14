@@ -287,9 +287,7 @@ app.MapMethods("/connect/authorize", ["GET", "POST"], async (HttpContext httpCon
     if (form["username"] != username || form["password"] != password)
         return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, invalidAttempt: true, offerDecline: OffersDecline(request.ClientId)), "text/html; charset=utf-8");
 
-    var identity = NewUserIdentity();
-    identity.SetClaim(Claims.Email, "test-user@example.test");
-    identity.SetScopes(GrantedScopesFor(request));
+    var identity = NewUserIdentity(GrantedScopesFor(request));
     identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
     ApplyAccessTokenLifetimeOverride(identity, request.ClientId);
     ApplyOtherLifetimeOverrides(identity, request.ClientId);
@@ -370,9 +368,8 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     if (decision == "deny")
         return Results.Forbid(DeclineProperties("The user refused to let the device sign in."), [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
 
-    var identity = NewUserIdentity();
     // The verification request carries only the user code; the scopes are those the device asked for.
-    identity.SetScopes(deviceAuthentication.Principal!.GetScopes());
+    var identity = NewUserIdentity(deviceAuthentication.Principal!.GetScopes());
     identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
     ApplyAccessTokenLifetimeOverride(identity, deviceClientId);
 
@@ -432,8 +429,7 @@ app.MapPost("/connect/token", async (HttpContext httpContext) =>
         if (request.Username != "test-user" || request.Password != "test-password")
             return Results.BadRequest(new { error = Errors.InvalidGrant, error_description = "Invalid username or password." });
 
-        var identity = NewUserIdentity();
-        identity.SetScopes(request.GetScopes());
+        var identity = NewUserIdentity(request.GetScopes());
         identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
         ApplyAccessTokenLifetimeOverride(identity, request.ClientId);
 
@@ -495,12 +491,20 @@ ClaimsIdentity NewIdentity() => new(
     nameType: Claims.Name,
     roleType: Claims.Role);
 
-/// <summary>The one fixed test user, who has no password store behind them: the same person in every flow.</summary>
-ClaimsIdentity NewUserIdentity()
+/// <summary>
+/// The one fixed test user, the same person in every flow. Like a real provider, it says who they are
+/// only as far as the scopes allow: the name with "profile", the email with "email".
+/// </summary>
+ClaimsIdentity NewUserIdentity(IEnumerable<string> scopes)
 {
+    var granted = scopes.ToList();
     var identity = NewIdentity();
     identity.SetClaim(Claims.Subject, "test-user-001");
-    identity.SetClaim(Claims.Name, "Test User");
+    if (granted.Contains(Scopes.Profile))
+        identity.SetClaim(Claims.Name, "Test User");
+    if (granted.Contains(Scopes.Email))
+        identity.SetClaim(Claims.Email, "test-user@example.test");
+    identity.SetScopes(granted);
     return identity;
 }
 

@@ -28,7 +28,8 @@ public static class Endpoints
             // What the access token will say about the person: who they are, and their role.
             var identity = new ClaimsIdentity(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme, Claims.Name, Claims.Role);
             identity.SetClaim(Claims.Subject, user.Id);
-            identity.SetClaim(Claims.Name, user.Name);
+            if (request.HasScope(Scopes.Profile))
+                identity.SetClaim(Claims.Name, user.Name);
             if (user.Role is not null)
                 identity.SetClaim(Claims.Role, user.Role);
             identity.SetScopes(request.GetScopes());

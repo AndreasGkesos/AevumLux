@@ -67,8 +67,10 @@ public static class AccountEndpoints
                 return Results.Content("This link is wrong or has expired. Create the account again.", "text/plain");
             }
 
-            if (Users.FindById(id) is { } user)
-                user.EmailConfirmed = true;
+            if (Users.FindById(id) is not { } user)
+                return Results.Content("This link is wrong or has expired. Create the account again.", "text/plain");
+
+            user.EmailConfirmed = true;
 
             return Results.Redirect("/login?confirmed=1&returnUrl=" + Uri.EscapeDataString(IsLocalPath(returnUrl) ? returnUrl : "/"));
         });

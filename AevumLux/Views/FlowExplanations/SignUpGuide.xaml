@@ -109,7 +109,7 @@
         <TextBlock Style="{StaticResource Sub}" Text="The email never arrives" />
         <TextBlock Style="{StaticResource Body}" Text="This example sends none. Open http://localhost:5200/dev/outbox or read the terminal of the identity server. With a real mail service, check that the sender address is verified and look in the spam folder." />
         <TextBlock Style="{StaticResource Sub}" Text="&quot;This link is wrong or has expired&quot;" />
-        <TextBlock Style="{StaticResource Body}" Text="The link is older than a day, it was cut when copied (it is long), or the identity server was restarted: the keys that protect it are new on every start, and the accounts are in memory, so they're gone anyway. Create the account again." />
+        <TextBlock Style="{StaticResource Body}" Text="The link is older than a day, it was cut when copied (it is long), or the identity server was restarted: the accounts are in memory, so the account is gone. Create the account again." />
         <TextBlock Style="{StaticResource Sub}" Text="The ID token has no name or email" />
         <TextBlock Style="{StaticResource Body}" Text="The app didn't ask for the scopes profile and email, or the server's client isn't allowed them. The server only puts a claim in the token for a scope that was asked for." />
         <TextBlock Style="{StaticResource Sub}" Text="Sign out does nothing, or the server shows an error" />

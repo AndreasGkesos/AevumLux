@@ -25,6 +25,9 @@ public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHand
     /// <summary>Set to make the server answer a different login than the one AevumLux started: the state comes back changed.</summary>
     public bool TamperState { get; set; }
 
+    /// <summary>Set to behave as a browser that could not start, as WebView2 does when its runtime is missing.</summary>
+    public bool FailToStart { get; set; }
+
     /// <summary>Set to make the redirect name another provider as its issuer (the "iss" of RFC 9207), as a mix-up attack would.</summary>
     public bool TamperIssuer { get; set; }
 
@@ -37,6 +40,9 @@ public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHand
         Action<int>? onAuthorizeResponse = null, Action<string>? onPageFailed = null,
         CancellationToken cancellationToken = default)
     {
+        if (FailToStart)
+            throw new BrowserUnavailableException("The embedded browser (WebView2) could not start: no runtime.", new InvalidOperationException());
+
         var page = await _http.GetAsync(authorizeUrl, cancellationToken);
         onAuthorizeResponse?.Invoke((int)page.StatusCode);
         if (!page.IsSuccessStatusCode)

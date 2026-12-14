@@ -70,7 +70,7 @@ public sealed partial class AuthorizePopupWindow : Window
         catch (Exception ex)
         {
             // Report it as a failed step; otherwise the window just stays blank.
-            _redirectCaptured.TrySetException(new InvalidOperationException($"The embedded browser (WebView2) could not start: {ex.Message}", ex));
+            _redirectCaptured.TrySetException(new BrowserUnavailableException($"The embedded browser (WebView2) could not start: {ex.Message}", ex));
             Close();
             return;
         }

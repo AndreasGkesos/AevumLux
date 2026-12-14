@@ -273,16 +273,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
             credentialSubmitStep.Status = FlowStepStatus.Failed;
             credentialSubmitStep.CompletedAt = DateTime.UtcNow;
-            credentialSubmitStep.Error = new FlowError
-            {
-                ErrorCode = "redirect_capture_failed",
-                RawResponse = redirectException?.Message ?? string.Empty,
-                PlainEnglishExplanation = redirectException is OperationCanceledException
-                    ? "The sign-in window was closed before sign-in finished."
-                    : "The browser popup ended without reaching the redirect URI.",
-                LikelyCauses = ["The window was closed before sign-in finished", "The provider showed an error page instead of redirecting back", "The provider redirected to an address other than the Redirect URI entered here"],
-                ActionableFix = "Run it again and read what the sign-in window says. Check that the Redirect URI here is the one registered at your provider.",
-            };
+            credentialSubmitStep.Error = RedirectCaptureError(redirectException);
             yield return credentialSubmitStep;
             yield break;
         }
@@ -654,6 +645,29 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         step.Response = new HttpResponseDetail { StatusCode = 200, Body = "(HTML page from the provider — not an OAuth response, so there are no fields to break down)" };
         step.ResponseExplanation = UnreportedStatusNote + " The provider showed a page of its own. Whether it is a sign-in page is clear from what happens next: if it is, the following step shows the form being submitted. AevumLux does not build or control this page, and OAuth does not define how it works.";
     }
+
+    /// <summary>Why the sign-in window ended without bringing the browser back to the redirect URI.</summary>
+    private static FlowError RedirectCaptureError(Exception? exception) => exception switch
+    {
+        BrowserUnavailableException => new FlowError
+        {
+            ErrorCode = "browser_unavailable",
+            RawResponse = exception.Message,
+            PlainEnglishExplanation = "The embedded browser could not start, so no sign-in page was shown. This is a problem on this computer, not with the provider.",
+            LikelyCauses = ["The Microsoft Edge WebView2 Runtime is not installed or is damaged", "The runtime was updated while AevumLux was open"],
+            ActionableFix = "Install or repair the WebView2 Runtime (the Evergreen installer from Microsoft), restart AevumLux and run it again.",
+        },
+        _ => new FlowError
+        {
+            ErrorCode = "redirect_capture_failed",
+            RawResponse = exception?.Message ?? string.Empty,
+            PlainEnglishExplanation = exception is OperationCanceledException
+                ? "The sign-in window was closed before sign-in finished."
+                : "The browser popup ended without reaching the redirect URI.",
+            LikelyCauses = ["The window was closed before sign-in finished", "The provider showed an error page instead of redirecting back", "The provider redirected to an address other than the Redirect URI entered here"],
+            ActionableFix = "Run it again and read what the sign-in window says. Check that the Redirect URI here is the one registered at your provider.",
+        },
+    };
 
     /// <summary>A page appeared, but no form was submitted and the browser never came back, so it may have been an error page.</summary>
     private static void MarkPageAsNotSignIn(FlowStep step)
@@ -1430,16 +1444,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
 
             credentialSubmitStep.Status = FlowStepStatus.Failed;
             credentialSubmitStep.CompletedAt = DateTime.UtcNow;
-            credentialSubmitStep.Error = new FlowError
-            {
-                ErrorCode = "redirect_capture_failed",
-                RawResponse = redirectException?.Message ?? string.Empty,
-                PlainEnglishExplanation = redirectException is OperationCanceledException
-                    ? "The sign-in window was closed before sign-in finished."
-                    : "The browser popup ended without reaching the redirect URI.",
-                LikelyCauses = ["The window was closed before sign-in finished", "The provider showed an error page instead of redirecting back", "The provider redirected to an address other than the Redirect URI entered here"],
-                ActionableFix = "Run it again and read what the sign-in window says. Check that the Redirect URI here is the one registered at your provider.",
-            };
+            credentialSubmitStep.Error = RedirectCaptureError(redirectException);
             yield return credentialSubmitStep;
             yield break;
         }

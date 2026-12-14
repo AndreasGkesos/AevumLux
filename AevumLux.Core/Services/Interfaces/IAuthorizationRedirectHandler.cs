@@ -53,3 +53,9 @@ public sealed class AuthorizeRequestRejectedException(int statusCode, string res
     public int StatusCode { get; } = statusCode;
     public string ResponseBody { get; } = responseBody;
 }
+
+/// <summary>
+/// Thrown by <see cref="IAuthorizationRedirectHandler.CaptureRedirectAsync"/> when the browser itself
+/// could not start (for WebView2, usually a missing or damaged runtime), so no page was ever shown.
+/// </summary>
+public sealed class BrowserUnavailableException(string message, Exception inner) : Exception(message, inner);

@@ -155,6 +155,18 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     }
 
     [Fact(Timeout = 30000)]
+    public async Task A_browser_that_cannot_start_is_reported_as_that_and_not_as_a_provider_problem()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-happy-path", "openid api");
+
+        var steps = await RunAsync(Simulator(new HeadlessBrowser(idp.BaseUrl) { FailToStart = true }).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        var failed = First(steps, FlowStepStatus.Failed);
+        Assert.Equal("browser_unavailable", failed.Error!.ErrorCode);
+        Assert.Contains("WebView2", failed.Error.RawResponse);
+    }
+
+    [Fact(Timeout = 30000)]
     public async Task A_redirect_naming_another_issuer_fails_the_redirect_step_and_stops()
     {
         var (provider, discovery) = await ProviderAsync("ac-happy-path", "openid api");

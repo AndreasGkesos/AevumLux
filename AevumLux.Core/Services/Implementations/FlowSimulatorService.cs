@@ -222,7 +222,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         yield return loginPageStep;
 
         await Task.WhenAny(pageShown.Task, pageFailed.Task, redirectTask);
-        CompleteLoginPageStep(loginPageStep, pageShown.Task.IsCompleted, pageFailed.Task.IsCompleted ? pageFailed.Task.Result : null, redirectTask.IsFaulted);
+        CompleteLoginPageStep(loginPageStep, pageShown.Task.IsCompleted, pageFailed.Task.IsCompleted ? pageFailed.Task.Result : null, redirectTask.Exception?.InnerException);
         yield return loginPageStep;
 
         // Step 3: the user types credentials; the client's popup submits them.
@@ -611,7 +611,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         return redirectTask.IsFaulted ? redirectTask.Exception?.InnerException as AuthorizeRequestRejectedException : null;
     }
 
-    private static void CompleteLoginPageStep(FlowStep step, bool pageWasShown, string? loadFailure = null, bool windowEnded = false)
+    private static void CompleteLoginPageStep(FlowStep step, bool pageWasShown, string? loadFailure = null, Exception? windowEnded = null)
     {
         step.CompletedAt = DateTime.UtcNow;
         if (loadFailure is not null)
@@ -631,9 +631,11 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         if (!pageWasShown)
         {
             step.Status = FlowStepStatus.Skipped;
-            if (windowEnded)
+            if (windowEnded is not null)
             {
-                step.ResponseExplanation = "The sign-in window was closed before any page appeared.";
+                step.ResponseExplanation = windowEnded is BrowserUnavailableException
+                    ? "The embedded browser could not start, so no page appeared."
+                    : "The sign-in window was closed before any page appeared.";
                 return;
             }
 
@@ -1393,7 +1395,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         yield return loginPageStep;
 
         await Task.WhenAny(pageShown.Task, pageFailed.Task, redirectTask);
-        CompleteLoginPageStep(loginPageStep, pageShown.Task.IsCompleted, pageFailed.Task.IsCompleted ? pageFailed.Task.Result : null, redirectTask.IsFaulted);
+        CompleteLoginPageStep(loginPageStep, pageShown.Task.IsCompleted, pageFailed.Task.IsCompleted ? pageFailed.Task.Result : null, redirectTask.Exception?.InnerException);
         yield return loginPageStep;
 
         // Step 3: the user types credentials; the client's popup submits them.

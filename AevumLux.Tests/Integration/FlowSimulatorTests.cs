@@ -6,9 +6,21 @@ using Xunit.Abstractions;
 namespace AevumLux.Tests.Integration;
 
 [Collection(TestIdpCollection.Name)]
-public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
+public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output) : IDisposable
 {
-    private readonly HttpClient _http = new();
+    private readonly Cleanup _cleanup = new();
+    private HttpClient? _httpClient;
+
+    private HttpClient _http => _httpClient ??= _cleanup.Track(new HttpClient());
+
+    public void Dispose() => _cleanup.Dispose();
+
+    private HeadlessBrowser Browser(Action<HeadlessBrowser>? set = null)
+    {
+        var browser = _cleanup.Track(new HeadlessBrowser(idp.BaseUrl));
+        set?.Invoke(browser);
+        return browser;
+    }
 
     private async Task<(OidcProvider Provider, DiscoveryDocument Discovery)> ProviderAsync(string clientId, string scopes, string redirectUri = "http://localhost:7890/callback")
     {
@@ -17,7 +29,7 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     }
 
     private FlowSimulatorService Simulator(HeadlessBrowser? browser = null) =>
-        new(_http, browser ?? new HeadlessBrowser(idp.BaseUrl), new TokenValidationService(_http, NullLogger<TokenValidationService>.Instance));
+        new(_http, browser ?? Browser(), new TokenValidationService(_http, NullLogger<TokenValidationService>.Instance));
 
     /// <summary>The steps as the screen ends up showing them: the last version of each step.</summary>
     private async Task<List<FlowStep>> RunAsync(IAsyncEnumerable<FlowStep> flow, HeadlessBrowser? browser = null)
@@ -99,7 +111,7 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     public async Task Pressing_Cancel_ends_the_flow_with_access_denied()
     {
         var (provider, discovery) = await ProviderAsync("ac-user-declines", "openid api");
-        var browser = new HeadlessBrowser(idp.BaseUrl) { Decline = true };
+        var browser = Browser(b => b.Decline = true);
 
         var steps = await RunAsync(Simulator(browser).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
 
@@ -148,7 +160,7 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     {
         var (provider, discovery) = await ProviderAsync("ac-happy-path", "openid api");
 
-        var steps = await RunAsync(Simulator(new HeadlessBrowser(idp.BaseUrl) { TamperState = true }).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+        var steps = await RunAsync(Simulator(Browser(b => b.TamperState = true)).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
 
         Assert.Equal("state_mismatch", First(steps, FlowStepStatus.Failed).Error!.ErrorCode);
         Assert.DoesNotContain(steps, x => x.Request?.Url.EndsWith("/connect/token") == true);   // the code is not used
@@ -159,11 +171,14 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     {
         var (provider, discovery) = await ProviderAsync("ac-happy-path", "openid api");
 
-        var steps = await RunAsync(Simulator(new HeadlessBrowser(idp.BaseUrl) { FailToStart = true }).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+        var steps = await RunAsync(Simulator(Browser(b => b.FailToStart = true)).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
 
         var failed = First(steps, FlowStepStatus.Failed);
         Assert.Equal("browser_unavailable", failed.Error!.ErrorCode);
         Assert.Contains("WebView2", failed.Error.RawResponse);
+        var loginPage = steps.Single(x => x.Title == "Identity provider responds with the login page");
+        Assert.Contains("could not start", loginPage.ResponseExplanation);
+        Assert.DoesNotContain("closed", loginPage.ResponseExplanation);
     }
 
     [Fact(Timeout = 30000)]
@@ -171,7 +186,7 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     {
         var (provider, discovery) = await ProviderAsync("ac-happy-path", "openid api");
 
-        var steps = await RunAsync(Simulator(new HeadlessBrowser(idp.BaseUrl) { TamperIssuer = true }).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+        var steps = await RunAsync(Simulator(Browser(b => b.TamperIssuer = true)).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
 
         Assert.Equal("issuer_mismatch", First(steps, FlowStepStatus.Failed).Error!.ErrorCode);
         Assert.DoesNotContain(steps, x => x.Request?.Url.EndsWith("/connect/token") == true);   // the code is not used
@@ -182,7 +197,7 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     {
         var (provider, discovery) = await ProviderAsync("ac-happy-path", "openid api");
 
-        var steps = await RunAsync(Simulator(new HeadlessBrowser(idp.BaseUrl) { TamperNonce = true }).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+        var steps = await RunAsync(Simulator(Browser(b => b.TamperNonce = true)).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
 
         var failed = First(steps, FlowStepStatus.Failed);
         Assert.Equal("Client validates the ID token", failed.Title);
@@ -217,7 +232,7 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
 
     private async Task<string> GetRefreshTokenAsync(string clientId)
     {
-        var client = new IdpClient(idp.BaseUrl);
+        using var client = new IdpClient(idp.BaseUrl);
         var (verifier, code) = await client.GetCodeAsync(clientId, "api offline_access");
         var (_, tokens) = await client.ExchangeCodeAsync(clientId, code, verifier);
         return tokens.GetProperty("refresh_token").GetString()!;
@@ -229,7 +244,7 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     public async Task Device_code_waits_for_the_approval_then_gets_tokens()
     {
         var (provider, discovery) = await ProviderAsync("dc-happy-path", "api");
-        var browser = new HeadlessBrowser(idp.BaseUrl);
+        var browser = Browser();
 
         var steps = await RunAsync(Simulator(browser).SimulateDeviceCodeAsync(provider, discovery, ""), browser);
 
@@ -241,7 +256,7 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     public async Task Denying_on_the_verification_page_ends_the_device_flow_with_access_denied()
     {
         var (provider, discovery) = await ProviderAsync("dc-denied", "api");
-        var browser = new HeadlessBrowser(idp.BaseUrl) { Decline = true };
+        var browser = Browser(b => b.Decline = true);
 
         var steps = await RunAsync(Simulator(browser).SimulateDeviceCodeAsync(provider, discovery, ""), browser);
 
@@ -267,7 +282,7 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     {
         var (provider, discovery) = await ProviderAsync("implicit-happy-path", "api");
 
-        var steps = await RunAsync(Simulator(new HeadlessBrowser(idp.BaseUrl) { TamperIssuer = true }).SimulateImplicitAsync(provider, discovery));
+        var steps = await RunAsync(Simulator(Browser(b => b.TamperIssuer = true)).SimulateImplicitAsync(provider, discovery));
 
         Assert.Equal("issuer_mismatch", First(steps, FlowStepStatus.Failed).Error!.ErrorCode);
     }

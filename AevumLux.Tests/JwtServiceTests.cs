@@ -20,6 +20,27 @@ public class JwtServiceTests
     }
 
     [Fact]
+    public void The_exp_iat_and_nbf_claims_are_read_as_UTC_times()
+    {
+        var info = _service.Decode(_tokens.SignedWithRsa(Payload(p => p["nbf"] = _tokens.Now - 30)));
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(_tokens.Now + 600).UtcDateTime, info.ExpiresAt);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(_tokens.Now).UtcDateTime, info.IssuedAt);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(_tokens.Now - 30).UtcDateTime, info.NotBefore);
+        Assert.False(info.IsExpired);
+    }
+
+    [Fact]
+    public void A_token_without_those_claims_has_no_times()
+    {
+        var info = _service.Decode(_tokens.SignedWithRsa(Payload(p => { p.Remove("exp"); p.Remove("iat"); })));
+
+        Assert.Null(info.ExpiresAt);
+        Assert.Null(info.IssuedAt);
+        Assert.Null(info.NotBefore);
+    }
+
+    [Fact]
     public void A_quoted_token_with_a_Bearer_prefix_is_decoded()
     {
         var token = _tokens.SignedWithRsa(Payload());

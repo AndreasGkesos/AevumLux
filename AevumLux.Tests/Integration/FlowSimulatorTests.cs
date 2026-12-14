@@ -137,7 +137,10 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
 
         var steps = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
 
-        Assert.Equal("Client validates the ID token", First(steps, FlowStepStatus.Failed).Title);
+        var failed = First(steps, FlowStepStatus.Failed);
+        Assert.Equal("Client validates the ID token", failed.Title);
+        Assert.Equal("invalid_id_token", failed.Error!.ErrorCode);
+        Assert.Contains("azp", failed.Error.PlainEnglishExplanation);
     }
 
     [Fact(Timeout = 30000)]

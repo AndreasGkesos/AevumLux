@@ -97,6 +97,7 @@ public class TokenValidationServiceTests
         var result = await Validate(_tokens.SignedWithRsa(_tokens.Payload(p => p["exp"] = _tokens.Now + secondsFromNow)));
 
         Assert.Equal(valid, Check(result, "Expiry").Passed);
+        Assert.Equal(valid, result.IsValid);
     }
 
     [Fact]
@@ -104,6 +105,7 @@ public class TokenValidationServiceTests
     {
         var result = await Validate(_tokens.SignedWithRsa(_tokens.Payload(p => p.Remove("exp"))));
 
+        Assert.False(result.IsValid);
         Assert.True(Check(result, "Expiry").Failed);
     }
 
@@ -113,6 +115,7 @@ public class TokenValidationServiceTests
         var result = await Validate(_tokens.SignedWithRsa(_tokens.Payload(p => p["nbf"] = _tokens.Now + 3600)));
 
         Assert.False(result.IsValid);
+        Assert.True(Check(result, "Not Before").Failed);
     }
 
     [Fact]
@@ -142,6 +145,7 @@ public class TokenValidationServiceTests
     {
         var result = await Validate(_tokens.SignedWithRsa(_tokens.Payload(p => p["aud"] = audience)));
 
+        Assert.False(result.IsValid);
         Assert.True(Check(result, "Audience").Failed);
     }
 
@@ -150,6 +154,7 @@ public class TokenValidationServiceTests
     {
         var result = await Validate(_tokens.SignedWithRsa(_tokens.Payload(p => p.Remove("aud"))));
 
+        Assert.False(result.IsValid);
         Assert.True(Check(result, "Audience").Failed);
     }
 
@@ -159,6 +164,8 @@ public class TokenValidationServiceTests
         var other = await Validate(_tokens.SignedWithRsa(_tokens.Payload(p => p["iss"] = "https://evil.test/")));
         var missing = await Validate(_tokens.SignedWithRsa(_tokens.Payload(p => p.Remove("iss"))));
 
+        Assert.False(other.IsValid);
+        Assert.False(missing.IsValid);
         Assert.True(Check(other, "Issuer").Failed);
         Assert.True(Check(missing, "Issuer").Failed);
     }
@@ -168,6 +175,7 @@ public class TokenValidationServiceTests
     {
         var result = await Validate(_tokens.SignedWithRsa(_tokens.Payload()), issuer: "https://idp.test");
 
+        Assert.False(result.IsValid);
         Assert.True(Check(result, "Issuer").Failed);
     }
 

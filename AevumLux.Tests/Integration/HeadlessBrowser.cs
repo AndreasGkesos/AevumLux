@@ -25,6 +25,9 @@ public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHand
     /// <summary>Set to make the server answer a different login than the one AevumLux started: the state comes back changed.</summary>
     public bool TamperState { get; set; }
 
+    /// <summary>Set to make the redirect name another provider as its issuer (the "iss" of RFC 9207), as a mix-up attack would.</summary>
+    public bool TamperIssuer { get; set; }
+
     /// <summary>Set to sign in with another nonce than the one AevumLux sent, so the ID token carries the wrong one.</summary>
     public bool TamperNonce { get; set; }
 
@@ -55,7 +58,11 @@ public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHand
         onLoginSubmitted?.Invoke(new HttpRequestDetail { Method = "POST", Url = authorizeUrl.ToString(), Body = string.Join("&", form.Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value)}")) });
         var response = await _http.PostAsync(authorizeUrl, new FormUrlEncodedContent(form), cancellationToken);
         var location = response.Headers.Location ?? throw new InvalidOperationException($"The server did not redirect (HTTP {(int)response.StatusCode}).");
-        return TamperState ? new Uri(Regex.Replace(location.OriginalString, "([?&])state=[^&]*", "$1state=another-login")) : location;
+        if (TamperState)
+            location = new Uri(Regex.Replace(location.OriginalString, "([?&])state=[^&]*", "$1state=another-login"));
+        if (TamperIssuer)
+            location = new Uri(Regex.Replace(location.OriginalString, "([?&])iss=[^&]*&?", "$1").TrimEnd('?', '&') + (location.Query.Length > 0 ? "&" : "?") + "iss=" + Uri.EscapeDataString("https://another-provider.test"));
+        return location;
     }
 
     /// <summary>The device flow: someone opens the verification page on another device, signs in, and presses Allow.</summary>

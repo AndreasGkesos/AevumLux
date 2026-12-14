@@ -202,6 +202,19 @@ public class ScenarioTests(TestIdp idp)
         Assert.Equal("state-1", IdpClient.QueryValue(location, "state"));
     }
 
+    [Theory]
+    [InlineData(null)]      // no PKCE at all
+    [InlineData("plain")]   // the verifier itself travels in the address
+    public async Task The_code_flow_needs_a_PKCE_challenge_and_refuses_the_plain_method(string? method)
+    {
+        var (_, challenge) = IdpClient.NewPkce();
+
+        var (status, location) = await NewClient().AuthorizeAsync("ac-happy-path", "api", challenge, challengeMethod: method);
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Null(IdpClient.QueryValue(location, "code"));
+    }
+
     [Fact]
     public async Task An_unregistered_redirect_URI_is_never_redirected_to()
     {

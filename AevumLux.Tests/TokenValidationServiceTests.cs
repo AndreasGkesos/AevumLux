@@ -88,6 +88,17 @@ public class TokenValidationServiceTests
         Assert.True(Check(result, "Key ID").NotChecked);
     }
 
+    [Fact]
+    public async Task An_unknown_key_id_does_not_let_a_token_signed_with_another_key_through()
+    {
+        using var other = System.Security.Cryptography.RSA.Create(2048);
+
+        var result = await Validate(_tokens.SignedWithRsa(_tokens.Payload(), kid: "not-in-the-jwks", key: other));
+
+        Assert.False(result.IsValid);
+        Assert.True(Check(result, "Signature").Failed);
+    }
+
     [Theory]
     [InlineData(-60, true)]    // expired a minute ago: inside the two minutes of clock difference
     [InlineData(-180, false)]  // expired three minutes ago

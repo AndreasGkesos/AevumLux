@@ -28,6 +28,7 @@ public class TokenActionsServiceTests
 
         var request = http.Calls.Single().Request;
         Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("https://idp.test/userinfo", request.RequestUri!.ToString());
         Assert.Equal("Bearer the-token", request.Headers.Authorization!.ToString());
         Assert.Equal(FlowStepStatus.Success, step.Status);
         Assert.Contains("user-1", step.Response!.Body);
@@ -42,6 +43,7 @@ public class TokenActionsServiceTests
 
         var (request, body) = http.Calls.Single();
         Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal("https://idp.test/introspect", request.RequestUri!.ToString());
         Assert.Contains("token=the-token", body);
         Assert.Contains("client_id=my-client", body);
         Assert.Contains("client_secret=s3cret", body);
@@ -74,8 +76,11 @@ public class TokenActionsServiceTests
     [Fact]
     public async Task Revocation_is_accepted_with_an_empty_answer()
     {
-        var step = await Run(new FakeHttp(_ => new HttpResponseMessage(HttpStatusCode.OK)), TokenAction.Revoke);
+        var http = new FakeHttp(_ => new HttpResponseMessage(HttpStatusCode.OK));
 
+        var step = await Run(http, TokenAction.Revoke);
+
+        Assert.Equal("https://idp.test/revoke", http.Calls.Single().Request.RequestUri!.ToString());
         Assert.Equal(FlowStepStatus.Success, step.Status);
         Assert.Contains("Accepted", step.ResponseExplanation);
     }

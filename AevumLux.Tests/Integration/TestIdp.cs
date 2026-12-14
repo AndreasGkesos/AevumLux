@@ -118,7 +118,8 @@ public sealed class IdpClient(string baseUrl)
 
     /// <summary>Signs in on the login page, as the browser would, and returns where the server sent the person next.</summary>
     public async Task<(HttpStatusCode Status, Uri? Location)> AuthorizeAsync(
-        string clientId, string scope, string challenge, string redirectUri = RedirectUri, bool decline = false, string responseType = "code")
+        string clientId, string scope, string challenge, string redirectUri = RedirectUri, bool decline = false, string responseType = "code",
+        string? challengeMethod = "S256")
     {
         var query = new Dictionary<string, string>
         {
@@ -126,10 +127,11 @@ public sealed class IdpClient(string baseUrl)
             ["state"] = "state-1", ["nonce"] = "nonce-1",
         };
         // PKCE belongs to the code flow only; the implicit flow has no code to protect.
-        if (responseType == "code")
+        // A null challengeMethod leaves PKCE out altogether.
+        if (responseType == "code" && challengeMethod is not null)
         {
             query["code_challenge"] = challenge;
-            query["code_challenge_method"] = "S256";
+            query["code_challenge_method"] = challengeMethod;
         }
         // The login form posts back the whole authorize request, plus the credentials.
         var form = new Dictionary<string, string>(query) { ["username"] = "test-user", ["password"] = "test-password" };

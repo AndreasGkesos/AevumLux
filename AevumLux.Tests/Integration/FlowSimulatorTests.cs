@@ -155,6 +155,17 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     }
 
     [Fact(Timeout = 30000)]
+    public async Task A_redirect_naming_another_issuer_fails_the_redirect_step_and_stops()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-happy-path", "openid api");
+
+        var steps = await RunAsync(Simulator(new HeadlessBrowser(idp.BaseUrl) { TamperIssuer = true }).SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        Assert.Equal("issuer_mismatch", First(steps, FlowStepStatus.Failed).Error!.ErrorCode);
+        Assert.DoesNotContain(steps, x => x.Request?.Url.EndsWith("/connect/token") == true);   // the code is not used
+    }
+
+    [Fact(Timeout = 30000)]
     public async Task An_ID_token_with_another_nonce_fails_the_ID_token_check()
     {
         var (provider, discovery) = await ProviderAsync("ac-happy-path", "openid api");

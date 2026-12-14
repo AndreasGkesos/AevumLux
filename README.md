@@ -109,7 +109,7 @@ Logs (`aevumlux-{date}.log`) live at `%LOCALAPPDATA%\AevumLux\Logs\` — daily r
 - Windows 10 version 1809 or later (Windows 11 recommended)
 - Visual Studio 2026 with the **Windows application development** workload
 - .NET 10 SDK
-- Windows App SDK 1.8 (installed by NuGet)
+- Windows App SDK 2.7 (installed by NuGet)
 
 ### Build and run
 

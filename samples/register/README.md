@@ -21,6 +21,6 @@ What the example does, and what it leaves out on purpose:
 - Creating an account answers the same whether or not the email is already used. The owner of an
   address learns the difference by email.
 - An account can't sign in before its email is confirmed.
-- Sign-up and sign-in are limited to 10 attempts a minute per address.
+- Sign-up and sign-in are limited to 10 attempts a minute per IP address. A real server would also count per account, so one account cannot be attacked from many addresses.
 - Not included, but needed for real use: a password reset, a lockout or captcha after repeated
   failures, a check of the password against a list of leaked ones, HTTPS, a database, and a real email service.

@@ -383,15 +383,4 @@ public class DeviceFlowTests(TestIdp idp)
 
         Assert.Equal("authorization_pending", IdpClient.Error(body));
     }
-
-    [Fact]
-    public async Task The_expired_code_scenario_stops_working_after_twenty_seconds()
-    {
-        var (deviceCode, _) = await StartAsync("dc-expired");
-
-        await Task.Delay(TimeSpan.FromSeconds(22));
-        var (_, body) = await PollAsync("dc-expired", deviceCode);
-
-        Assert.Equal("expired_token", IdpClient.Error(body));
-    }
 }

@@ -246,23 +246,24 @@ app.Use(async (httpContext, next) =>
 
 app.UseAuthentication();
 
-// Every scenario client with a login step uses the same fixed test-user credentials
-// ("test-user" / "test-password") — see SCENARIOS.md. Falls back to those defaults if a
-// client didn't set its own, so any client that reaches a login page still works.
-const string DefaultTestUsername = "test-user";
-const string DefaultTestPassword = "test-password";
-
-// The login page needs to show/validate against the credentials for whichever client_id is
-// actually mid-flow — recovered from the OAuth request's carried-forward client_id (GET) or
-// posted form field (POST), since multiple clients' login flows can be in progress against
-// this one always-running server at the same time.
-(string Username, string Password) ResolveLoginCredentials(string? clientId)
+// The person a client signs in is described in that client's scenario file (testUsername, testPassword,
+// testUserId, testName, testEmail). The server has no user of its own: what the file says is what the
+// login page checks and what the tokens carry. A client without one has nobody to sign in.
+TestUser? UserFor(string? clientId)
 {
-    if (clientId is not null && clientsById.TryGetValue(clientId, out var client))
-        return (client.TestUsername ?? DefaultTestUsername, client.TestPassword ?? DefaultTestPassword);
+    if (clientId is null || !clientsById.TryGetValue(clientId, out var client) || client.TestUsername is null)
+        return null;
 
-    return (DefaultTestUsername, DefaultTestPassword);
+    return new TestUser(
+        client.TestUsername,
+        client.TestPassword ?? throw new InvalidOperationException($"Client {clientId} has a testUsername but no testPassword."),
+        client.TestUserId ?? throw new InvalidOperationException($"Client {clientId} has a testUsername but no testUserId."),
+        client.TestName,
+        client.TestEmail);
 }
+
+IResult NoTestUser(string? clientId) =>
+    Results.Text($"The scenario file of client '{clientId}' describes no test user (testUsername, testPassword, testUserId), so nobody can sign in.", statusCode: StatusCodes.Status400BadRequest);
 
 app.MapMethods("/connect/authorize", ["GET", "POST"], async (HttpContext httpContext) =>
 {
@@ -273,10 +274,11 @@ app.MapMethods("/connect/authorize", ["GET", "POST"], async (HttpContext httpCon
     // require real form input, so the "user authenticates" step in Authorization Code /
     // Implicit is visible and felt, not an instant invisible auto-sign-in. Consent is still
     // always granted once credentials check out; there's no separate consent screen.
-    var (username, password) = ResolveLoginCredentials(request.ClientId);
+    if (UserFor(request.ClientId) is not { } user)
+        return NoTestUser(request.ClientId);
 
     if (httpContext.Request.Method == HttpMethods.Get)
-        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, offerDecline: OffersDecline(request.ClientId)), "text/html; charset=utf-8");
+        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", user.Username, user.Password, offerDecline: OffersDecline(request.ClientId)), "text/html; charset=utf-8");
 
     var form = await httpContext.Request.ReadFormAsync();
 
@@ -284,10 +286,10 @@ app.MapMethods("/connect/authorize", ["GET", "POST"], async (HttpContext httpCon
     if (form["decline"] == "1" && clientsById.TryGetValue(request.ClientId ?? "", out var decliner) && decliner.OfferDecline)
         return Results.Forbid(DeclineProperties("The user did not allow the app to sign them in."), [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
 
-    if (form["username"] != username || form["password"] != password)
-        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, invalidAttempt: true, offerDecline: OffersDecline(request.ClientId)), "text/html; charset=utf-8");
+    if (form["username"] != user.Username || form["password"] != user.Password)
+        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", user.Username, user.Password, invalidAttempt: true, offerDecline: OffersDecline(request.ClientId)), "text/html; charset=utf-8");
 
-    var identity = NewUserIdentity(GrantedScopesFor(request));
+    var identity = NewUserIdentity(user, GrantedScopesFor(request));
     identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
     ApplyAccessTokenLifetimeOverride(identity, request.ClientId);
     ApplyOtherLifetimeOverrides(identity, request.ClientId);
@@ -322,11 +324,14 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
 
     if (form is not null && string.IsNullOrEmpty(decision))
     {
-        if (form["username"] != DefaultTestUsername || form["password"] != DefaultTestPassword)
-            return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", DefaultTestUsername, DefaultTestPassword, invalidAttempt: true, requireUserCode: true), "text/html; charset=utf-8");
+        // The code typed in says which device, and so which scenario and which person, this is for.
+        var pendingDevice = await httpContext.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+        var signingInUser = UserFor(pendingDevice.Principal?.GetClaim(Claims.ClientId));
+        if (signingInUser is null || form["username"] != signingInUser.Username || form["password"] != signingInUser.Password)
+            return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", null, null, invalidAttempt: true, requireUserCode: true), "text/html; charset=utf-8");
 
         var sessionIdentity = new ClaimsIdentity(authenticationType: CookieScheme);
-        sessionIdentity.AddClaim(new Claim(Claims.Subject, "test-user-001"));
+        sessionIdentity.AddClaim(new Claim(Claims.Subject, signingInUser.Subject));
         await httpContext.SignInAsync(CookieScheme, new ClaimsPrincipal(sessionIdentity));
 
         return Results.Redirect($"/connect/verify?user_code={Uri.EscapeDataString(form["user_code"].ToString())}");
@@ -340,7 +345,7 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     // handles correlating request.UserCode with a pending device authorization.
     var cookieAuthentication = await httpContext.AuthenticateAsync(CookieScheme);
     if (!cookieAuthentication.Succeeded || string.IsNullOrEmpty(request.UserCode))
-        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", DefaultTestUsername, DefaultTestPassword, requireUserCode: true), "text/html; charset=utf-8");
+        return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", null, null, requireUserCode: true), "text/html; charset=utf-8");
 
     // Signed in AND a user_code is present — ask OpenIddict itself whether that code matches
     // a real pending device authorization. For an unknown or expired code AuthenticateAsync
@@ -351,7 +356,7 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     var deviceClientId = deviceAuthentication.Principal?.GetClaim(Claims.ClientId);
 
     if (string.IsNullOrEmpty(deviceClientId))
-        return Results.Content(LoginPage.Render("", DefaultTestUsername, DefaultTestPassword, invalidAttempt: true, requireUserCode: true), "text/html; charset=utf-8", statusCode: StatusCodes.Status400BadRequest);
+        return Results.Content(LoginPage.Render("", null, null, invalidAttempt: true, requireUserCode: true), "text/html; charset=utf-8", statusCode: StatusCodes.Status400BadRequest);
 
     // A valid code and no decision yet: ask the person to allow or refuse.
     if (string.IsNullOrEmpty(decision))
@@ -369,7 +374,9 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
         return Results.Forbid(DeclineProperties("The user refused to let the device sign in."), [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
 
     // The verification request carries only the user code; the scopes are those the device asked for.
-    var identity = NewUserIdentity(deviceAuthentication.Principal!.GetScopes());
+    if (UserFor(deviceClientId) is not { } deviceUser)
+        return NoTestUser(deviceClientId);
+    var identity = NewUserIdentity(deviceUser, deviceAuthentication.Principal!.GetScopes());
     identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
     ApplyAccessTokenLifetimeOverride(identity, deviceClientId);
 
@@ -425,11 +432,11 @@ app.MapPost("/connect/token", async (HttpContext httpContext) =>
         // them straight to the token endpoint — the user never interacts with the identity
         // provider at all. That's exactly the property real IdPs and OAuth 2.1 moved away from.
 
-        // Fixed test credentials — this IdP has no real user store.
-        if (request.Username != "test-user" || request.Password != "test-password")
+        // The person is the one this client's scenario file describes.
+        if (UserFor(request.ClientId) is not { } passwordUser || request.Username != passwordUser.Username || request.Password != passwordUser.Password)
             return Results.BadRequest(new { error = Errors.InvalidGrant, error_description = "Invalid username or password." });
 
-        var identity = NewUserIdentity(request.GetScopes());
+        var identity = NewUserIdentity(passwordUser, request.GetScopes());
         identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
         ApplyAccessTokenLifetimeOverride(identity, request.ClientId);
 
@@ -492,18 +499,18 @@ ClaimsIdentity NewIdentity() => new(
     roleType: Claims.Role);
 
 /// <summary>
-/// The one fixed test user, the same person in every flow. Like a real provider, it says who they are
-/// only as far as the scopes allow: the name with "profile", the email with "email".
+/// The person a scenario file describes. Like a real provider, it says who they are only as far as the
+/// scopes allow: the name with "profile", the email with "email".
 /// </summary>
-ClaimsIdentity NewUserIdentity(IEnumerable<string> scopes)
+ClaimsIdentity NewUserIdentity(TestUser user, IEnumerable<string> scopes)
 {
     var granted = scopes.ToList();
     var identity = NewIdentity();
-    identity.SetClaim(Claims.Subject, "test-user-001");
-    if (granted.Contains(Scopes.Profile))
-        identity.SetClaim(Claims.Name, "Test User");
-    if (granted.Contains(Scopes.Email))
-        identity.SetClaim(Claims.Email, "test-user@example.test");
+    identity.SetClaim(Claims.Subject, user.Subject);
+    if (user.Name is not null && granted.Contains(Scopes.Profile))
+        identity.SetClaim(Claims.Name, user.Name);
+    if (user.Email is not null && granted.Contains(Scopes.Email))
+        identity.SetClaim(Claims.Email, user.Email);
     identity.SetScopes(granted);
     return identity;
 }

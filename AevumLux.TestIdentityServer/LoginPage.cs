@@ -13,10 +13,14 @@ namespace AevumLux.TestIdentityServer;
 /// </summary>
 internal static class LoginPage
 {
-    public static string Render(string originalQueryString, string testUsername, string testPassword, bool invalidAttempt = false, bool requireUserCode = false, bool offerDecline = false)
+    public static string Render(string originalQueryString, string? testUsername, string? testPassword, bool invalidAttempt = false, bool requireUserCode = false, bool offerDecline = false)
     {
+        var hint = testUsername is null || testPassword is null
+            ? string.Empty
+            : $"<div class=\"hint\">Test credentials for this scenario — see SCENARIOS.md:<br/><strong>{WebUtility.HtmlEncode(testUsername)}</strong> / <strong>{WebUtility.HtmlEncode(testPassword)}</strong></div>";
+
         var errorBanner = invalidAttempt
-            ? "<div class=\"error\">Incorrect username, password, or code. Try the test credentials shown below.</div>"
+            ? "<div class=\"error\">Incorrect username, password, or code." + (testUsername is null ? "" : " Try the test credentials shown below.") + "</div>"
             : string.Empty;
 
         // OpenIddict's authorization/verification endpoints read the OAuth request params from
@@ -80,7 +84,7 @@ internal static class LoginPage
                         <button type="submit">Sign in</button>
                         {{declineButton}}
                     </form>
-                    <div class="hint">Test credentials for this scenario — see SCENARIOS.md:<br/><strong>{{WebUtility.HtmlEncode(testUsername)}}</strong> / <strong>{{WebUtility.HtmlEncode(testPassword)}}</strong></div>
+                    {{hint}}
                 </div>
             </body>
             </html>

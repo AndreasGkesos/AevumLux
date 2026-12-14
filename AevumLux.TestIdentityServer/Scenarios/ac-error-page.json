@@ -12,7 +12,10 @@
       "isPublicClient": true,
       "showErrorPage": true,
       "testUsername": "test-user",
-      "testPassword": "test-password"
+      "testPassword": "test-password",
+      "testUserId": "test-user-001",
+      "testName": "Test User",
+      "testEmail": "test-user@example.test"
     }
   ]
 }

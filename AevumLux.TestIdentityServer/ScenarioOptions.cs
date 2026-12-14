@@ -80,6 +80,15 @@ public sealed class ScenarioClient
     /// <summary>Fixed test password paired with <see cref="TestUsername"/>.</summary>
     public string? TestPassword { get; set; }
 
+    /// <summary>The "sub" of the test user this client signs in. Required wherever a username is set.</summary>
+    public string? TestUserId { get; set; }
+
+    /// <summary>The user's name, put in the tokens when "profile" is asked for. Leave out for a user with no name.</summary>
+    public string? TestName { get; set; }
+
+    /// <summary>The user's email, put in the tokens when "email" is asked for. Leave out for a user with no email.</summary>
+    public string? TestEmail { get; set; }
+
     /// <summary>
     /// Overrides the access token lifetime for tokens issued to this specific client, via
     /// OpenIddict's per-identity ClaimsIdentity.SetAccessTokenLifetime — independent of every

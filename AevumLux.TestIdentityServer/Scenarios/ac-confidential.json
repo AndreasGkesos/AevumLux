@@ -11,7 +11,10 @@
       "redirectUris": [ "http://localhost:7890/callback" ],
       "isPublicClient": false,
       "testUsername": "test-user",
-      "testPassword": "test-password"
+      "testPassword": "test-password",
+      "testUserId": "test-user-001",
+      "testName": "Test User",
+      "testEmail": "test-user@example.test"
     }
   ]
 }

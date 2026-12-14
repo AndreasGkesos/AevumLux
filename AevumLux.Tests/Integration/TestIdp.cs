@@ -13,9 +13,13 @@ namespace AevumLux.Tests.Integration;
 /// Starts the bundled test identity server once, on a free port, for every integration test.
 /// It never uses 7087, the port the app itself uses, so the tests can run while the app is open.
 /// </summary>
-public sealed class TestIdp : IAsyncLifetime
+public class TestIdp : IAsyncLifetime
 {
     private Process? _process;
+    private string? _copy;
+
+    /// <summary>A change to make to the scenario files before the server starts. The server then runs from a copy of its folder.</summary>
+    protected virtual Action<string>? EditScenarios => null;
 
     public string BaseUrl { get; private set; } = "";
 
@@ -24,6 +28,14 @@ public sealed class TestIdp : IAsyncLifetime
         var dll = typeof(TestIdp).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(a => a.Key == "TestIdpDll").Value!;
         Assert.True(File.Exists(dll), $"The test server was not built: {dll}");
+
+        if (EditScenarios is { } edit)
+        {
+            _copy = Path.Combine(Path.GetTempPath(), "aevumlux-test-idp-" + Guid.NewGuid().ToString("N"));
+            CopyFolder(Path.GetDirectoryName(dll)!, _copy);
+            edit(Path.Combine(_copy, "Scenarios"));
+            dll = Path.Combine(_copy, Path.GetFileName(dll));
+        }
 
         var port = FreePort();
         BaseUrl = $"http://localhost:{port}";
@@ -71,7 +83,18 @@ public sealed class TestIdp : IAsyncLifetime
         if (_process is { HasExited: false })
             _process.Kill(entireProcessTree: true);
         _process?.Dispose();
+        if (_copy is not null)
+            Directory.Delete(_copy, recursive: true);
         return Task.CompletedTask;
+    }
+
+    private static void CopyFolder(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.GetFiles(from))
+            File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        foreach (var folder in Directory.GetDirectories(from))
+            CopyFolder(folder, Path.Combine(to, Path.GetFileName(folder)));
     }
 
     private static int FreePort()
@@ -119,7 +142,7 @@ public sealed class IdpClient(string baseUrl)
     /// <summary>Signs in on the login page, as the browser would, and returns where the server sent the person next.</summary>
     public async Task<(HttpStatusCode Status, Uri? Location)> AuthorizeAsync(
         string clientId, string scope, string challenge, string redirectUri = RedirectUri, bool decline = false, string responseType = "code",
-        string? challengeMethod = "S256")
+        string? challengeMethod = "S256", string username = "test-user", string password = "test-password")
     {
         var query = new Dictionary<string, string>
         {
@@ -134,7 +157,7 @@ public sealed class IdpClient(string baseUrl)
             query["code_challenge_method"] = challengeMethod;
         }
         // The login form posts back the whole authorize request, plus the credentials.
-        var form = new Dictionary<string, string>(query) { ["username"] = "test-user", ["password"] = "test-password" };
+        var form = new Dictionary<string, string>(query) { ["username"] = username, ["password"] = password };
         if (decline)
             form["decline"] = "1";
 

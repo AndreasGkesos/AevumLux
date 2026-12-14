@@ -405,6 +405,22 @@ public class DeviceFlowTests(TestIdp idp)
     }
 
     [Fact]
+    public async Task A_wrong_password_on_the_verification_page_signs_nobody_in()
+    {
+        var (deviceCode, userCode) = await StartAsync("dc-happy-path");
+        using var phone = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() });
+
+        var response = await phone.PostAsync($"{idp.BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["username"] = "test-user", ["password"] = "not-the-password", ["user_code"] = userCode,
+        }));
+        var (_, body) = await PollAsync("dc-happy-path", deviceCode);
+
+        Assert.Contains("Incorrect username, password, or code", await response.Content.ReadAsStringAsync());
+        Assert.Equal("authorization_pending", IdpClient.Error(body));
+    }
+
+    [Fact]
     public async Task Approving_without_the_anti_forgery_token_does_nothing()
     {
         var (deviceCode, userCode) = await StartAsync("dc-happy-path");

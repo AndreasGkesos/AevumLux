@@ -53,7 +53,7 @@
             <SelectorBarItem Text="Single-page app (TypeScript)" />
         </SelectorBar>
         <StackPanel x:Name="CSharp" Spacing="10">
-        <TextBlock Style="{StaticResource Body}" Text="ASP.NET saves the refresh token but never uses it. This version checks on each request, and renews a minute before the access token expires. Stop the app first with Ctrl+C. TokenRefresh.cs is the new part. Login.cs is the one from the Authorization Code guide with one line changed, to call it." />
+        <TextBlock Style="{StaticResource Body}" Text="ASP.NET saves the refresh token but never uses it. This version checks on each request, and renews a minute before the access token expires. Stop the app first with Ctrl+C. TokenRefresh.cs is the new part. Login.cs is the one from the Authorization Code guide with a few lines changed, to call it." />
         <controls:CodeSample Caption="New file: WebApp/TokenRefresh.cs" File="refresh-token\WebApp\TokenRefresh.cs" />
         <controls:CodeSample Caption="Replace: WebApp/Login.cs" File="refresh-token\WebApp\Login.cs" />
         <controls:CodeSample Caption="Replace: WebApp/Program.cs" File="refresh-token\WebApp\Program.cs" />

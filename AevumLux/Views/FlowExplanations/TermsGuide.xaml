@@ -45,7 +45,7 @@
         <TextBlock Style="{StaticResource Body}" Text="The client ID names the client and is public. The secret proves a client is who it says it is, so only a program that can keep it private has one." />
         <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: The client entry in IdentityServer/Seed.cs, and in the client's own code or configuration. Keep a real secret out of source control." />
         <TextBlock Style="{StaticResource Sub}" Text="Public and confidential client" />
-        <TextBlock Style="{StaticResource Body}" Text="A confidential client runs where a secret stays secret: a server web app or a worker. A public client does not: a single-page app, a desktop or mobile app, a TV. It has no secret and relies on PKCE." />
+        <TextBlock Style="{StaticResource Body}" Text="A confidential client runs where a secret stays secret: a server web app or a worker. A public client does not: a single-page app, a desktop or mobile app, a TV. It has no secret. Where it uses the Authorization Code flow it relies on PKCE; a TV uses the Device Code flow, which has no PKCE." />
         <TextBlock Style="{StaticResource Body}" Opacity="0.7" Text="Where: my-web and my-worker are confidential. my-app is public." />
         <TextBlock Style="{StaticResource Sub}" Text="Redirect URI" />
         <TextBlock Style="{StaticResource Body}" Text="Where the identity server sends the browser back after sign-in, carrying the code. It must be registered for the client and match exactly, down to the port and trailing slash. This stops a stolen link sending the code elsewhere." />

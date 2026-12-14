@@ -93,8 +93,8 @@ Five projects, four of them in one solution (the installer is separate, see belo
 
 - **AevumLux** — the WinUI 3 desktop app. Strict MVVM: Views are XAML only, all logic lives in ViewModels.
 - **AevumLux.Core** — class library with zero UI dependency. All business logic, services, models and repositories live here, injected through interfaces via `Microsoft.Extensions.DependencyInjection`.
-- **AevumLux.TestIdentityServer** — a small, self-hosted OpenIddict-based OAuth/OIDC server used to drive Flow Simulator's live testing. Runs standalone; see its own `SETUP.md`/`SCENARIOS.md`.
-- **AevumLux.Tests** — xUnit tests: unit tests for the Core logic (token validation, the token and number helpers), and integration tests that start the bundled test server on a free port and check its scenarios over HTTP. No UI tests.
+- **AevumLux.TestIdentityServer** — a small, self-hosted OpenIddict-based OAuth/OIDC server used to drive Flow Simulator's live testing. Runs standalone; see its own `SETUP.md`/`SCENARIOS.md`. It has no user of its own: each scenario file names the person its client signs in (`testUsername`, `testPassword`, `testUserId`, and optionally `testName` and `testEmail`), and the tokens say what that file says, with the name and email only when `profile` and `email` are asked for.
+- **AevumLux.Tests** — xUnit tests: unit tests for the Core logic (token validation, the token and number helpers), and integration tests that start the bundled test server on a free port, check its scenarios over HTTP, and run the Flow Simulator against it with a headless browser (about 150 tests in all). No UI tests.
 - **AevumLux.Installer** — a WiX Toolset project that packages AevumLux and the published TestIdentityServer into one self-contained MSI installer. Lives outside the `.sln` (a different toolchain, not something you build/debug day to day) — see "Building the installer" below.
 
 App data (`aevumlux.db`, `settings.json`, and the sign-in window's `WebView2` folder) lives at `%LOCALAPPDATA%\AevumLux\` — the app is unpackaged, so no MSIX/`ApplicationData` persistence is used.

@@ -287,13 +287,7 @@ app.MapMethods("/connect/authorize", ["GET", "POST"], async (HttpContext httpCon
     if (form["username"] != username || form["password"] != password)
         return Results.Content(LoginPage.Render(httpContext.Request.QueryString.Value ?? "", username, password, invalidAttempt: true, offerDecline: OffersDecline(request.ClientId)), "text/html; charset=utf-8");
 
-    var identity = new ClaimsIdentity(
-        authenticationType: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
-        nameType: Claims.Name,
-        roleType: Claims.Role);
-
-    identity.SetClaim(Claims.Subject, "test-user-001");
-    identity.SetClaim(Claims.Name, "Test User");
+    var identity = NewUserIdentity();
     identity.SetClaim(Claims.Email, "test-user@example.test");
     identity.SetScopes(GrantedScopesFor(request));
     identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
@@ -376,13 +370,7 @@ app.MapMethods("/connect/verify", ["GET", "POST"], async (HttpContext httpContex
     if (decision == "deny")
         return Results.Forbid(DeclineProperties("The user refused to let the device sign in."), [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
 
-    var identity = new ClaimsIdentity(
-        authenticationType: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
-        nameType: Claims.Name,
-        roleType: Claims.Role);
-
-    identity.SetClaim(Claims.Subject, "test-user-001");
-    identity.SetClaim(Claims.Name, "Test User");
+    var identity = NewUserIdentity();
     // The verification request carries only the user code; the scopes are those the device asked for.
     identity.SetScopes(deviceAuthentication.Principal!.GetScopes());
     identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
@@ -444,13 +432,7 @@ app.MapPost("/connect/token", async (HttpContext httpContext) =>
         if (request.Username != "test-user" || request.Password != "test-password")
             return Results.BadRequest(new { error = Errors.InvalidGrant, error_description = "Invalid username or password." });
 
-        var identity = new ClaimsIdentity(
-            authenticationType: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
-            nameType: Claims.Name,
-            roleType: Claims.Role);
-
-        identity.SetClaim(Claims.Subject, "test-user-001");
-        identity.SetClaim(Claims.Name, "Test User");
+        var identity = NewUserIdentity();
         identity.SetScopes(request.GetScopes());
         identity.SetResources("api"); // maps to the "aud" claim — real IdPs virtually always set one.
         ApplyAccessTokenLifetimeOverride(identity, request.ClientId);
@@ -469,10 +451,7 @@ app.MapPost("/connect/token", async (HttpContext httpContext) =>
         var application = await applicationManager.FindByClientIdAsync(request.ClientId!)
             ?? throw new InvalidOperationException("The client application could not be found.");
 
-        var identity = new ClaimsIdentity(
-            authenticationType: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
-            nameType: Claims.Name,
-            roleType: Claims.Role);
+        var identity = NewIdentity();
 
         identity.SetClaim(Claims.Subject, await applicationManager.GetClientIdAsync(application));
         identity.SetClaim(Claims.Name, await applicationManager.GetDisplayNameAsync(application));
@@ -509,6 +488,21 @@ app.Run();
 /// <summary>True for a client whose sign-in page offers a Cancel button.</summary>
 bool OffersDecline(string? clientId) =>
     clientId is not null && clientsById.TryGetValue(clientId, out var c) && c.OfferDecline;
+
+/// <summary>An empty identity that OpenIddict will turn into tokens.</summary>
+ClaimsIdentity NewIdentity() => new(
+    authenticationType: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
+    nameType: Claims.Name,
+    roleType: Claims.Role);
+
+/// <summary>The one fixed test user, who has no password store behind them: the same person in every flow.</summary>
+ClaimsIdentity NewUserIdentity()
+{
+    var identity = NewIdentity();
+    identity.SetClaim(Claims.Subject, "test-user-001");
+    identity.SetClaim(Claims.Name, "Test User");
+    return identity;
+}
 
 AuthenticationProperties DeclineProperties(string description) => new(new Dictionary<string, string?>
 {

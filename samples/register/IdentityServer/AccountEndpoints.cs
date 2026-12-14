@@ -42,7 +42,7 @@ public static class AccountEndpoints
                 // The address already has an account. Say so only to its owner, by email: the page below is
                 // the same either way, so it can't be used to find out who has an account here.
                 Mail.Send(Users.Normalize(email), "You already have an account",
-                    "Someone tried to create an account with this address, but you already have one.\n\nIf it was you, sign in at http://localhost:5200/login. If you forgot the password, use the reset link there.");
+                    "Someone tried to create an account with this address, but you already have one.\n\nIf it was you, sign in at http://localhost:5200/login. (A real server would offer a password reset there.)");
             }
 
             return Pages.CheckEmail(email.Trim());

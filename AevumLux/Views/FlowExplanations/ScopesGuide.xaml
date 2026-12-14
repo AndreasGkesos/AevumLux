@@ -56,7 +56,7 @@
         <TextBlock Style="{StaticResource Sub}" Text="invalid_scope, or an error about a scope not being allowed" />
         <TextBlock Style="{StaticResource Body}" Text="The client is not registered with that scope, or the scope is not registered on the server at all. Check both places in Seed.cs and in the server's RegisterScopes line." />
         <TextBlock Style="{StaticResource Sub}" Text="401 at the API, with an invalid audience" />
-        <TextBlock Style="{StaticResource Body}" Text="The token was made for another API, or has no aud at all (a token for profile only, or an ID token). Decode it and compare aud with what the API expects." />
+        <TextBlock Style="{StaticResource Body}" Text="The token was made for another API, or has no aud at all (a token for profile only). An ID token has the client's id as aud, so an API refuses it too. Decode it and compare aud with what the API expects." />
         <TextBlock Style="{StaticResource Sub}" Text="403 at the API" />
         <TextBlock Style="{StaticResource Body}" Text="The token is fine and the API is the right one, but the scope for that endpoint is missing. Ask for it, and make sure the client may have it." />
         <TextBlock Style="{StaticResource Sub}" Text="The token has a scope you never asked for, or lacks one you did" />

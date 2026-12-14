@@ -16,7 +16,8 @@ public static class Endpoints
         {
             var request = http.GetOpenIddictServerRequest()!;
 
-            // OpenIddict lets these two through whatever the client may use, and with no user they mean nothing.
+            // OpenIddict lets openid through whatever the client may use, and with no user it means nothing.
+            // offline_access is turned away by OpenIddict itself (invalid_request): this server has no refresh flow.
             if (request.HasScope(Scopes.OpenId) || request.HasScope(Scopes.OfflineAccess))
                 return Results.Forbid(
                     new AuthenticationProperties(new Dictionary<string, string?>

@@ -22,7 +22,8 @@ public class ScenarioTests(TestIdp idp)
         var (status, body) = await NewClient().ClientCredentialsAsync("cc-happy-path", "happy-path-secret", "api");
 
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Equal(900, body.GetProperty("expires_in").GetInt32());
+        var claims = IdpClient.Claims(body.GetProperty("access_token").GetString()!);
+        Assert.Equal(900, claims.GetProperty("exp").GetInt64() - claims.GetProperty("iat").GetInt64());
         Assert.Equal("api", IdpClient.Claims(body.GetProperty("access_token").GetString()!).GetProperty("scope").GetString());
     }
 

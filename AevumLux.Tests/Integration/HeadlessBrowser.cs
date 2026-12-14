@@ -67,8 +67,20 @@ public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHand
         if (TamperState)
             location = new Uri(Regex.Replace(location.OriginalString, "([?&])state=[^&]*", "$1state=another-login"));
         if (TamperIssuer)
-            location = new Uri(Regex.Replace(location.OriginalString, "([?&])iss=[^&]*&?", "$1").TrimEnd('?', '&') + (location.Query.Length > 0 ? "&" : "?") + "iss=" + Uri.EscapeDataString("https://another-provider.test"));
+            location = WithAnotherIssuer(location);
         return location;
+    }
+
+    /// <summary>The same redirect, naming another provider as its issuer. The answer is in the fragment for the implicit flow and in the query for the others.</summary>
+    private static Uri WithAnotherIssuer(Uri location)
+    {
+        var separator = location.Fragment.Length > 0 ? '#' : '?';
+        var text = location.OriginalString;
+        var at = text.IndexOf(separator);
+        var (before, parameters) = at < 0 ? (text, "") : (text[..at], text[(at + 1)..]);
+
+        var kept = parameters.Split('&', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith("iss=")).Append("iss=" + Uri.EscapeDataString("https://another-provider.test"));
+        return new Uri(before + separator + string.Join("&", kept));
     }
 
     /// <summary>The device flow: someone opens the verification page on another device, signs in, and presses Allow.</summary>

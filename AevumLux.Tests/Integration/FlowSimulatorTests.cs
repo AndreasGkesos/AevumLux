@@ -263,6 +263,16 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output)
     }
 
     [Fact(Timeout = 30000)]
+    public async Task The_implicit_flow_refuses_a_redirect_that_names_another_provider_as_its_issuer()
+    {
+        var (provider, discovery) = await ProviderAsync("implicit-happy-path", "api");
+
+        var steps = await RunAsync(Simulator(new HeadlessBrowser(idp.BaseUrl) { TamperIssuer = true }).SimulateImplicitAsync(provider, discovery));
+
+        Assert.Equal("issuer_mismatch", First(steps, FlowStepStatus.Failed).Error!.ErrorCode);
+    }
+
+    [Fact(Timeout = 30000)]
     public async Task The_password_flow_runs_and_carries_a_deprecation_warning()
     {
         var (provider, discovery) = await ProviderAsync("ropc-happy-path", "api");

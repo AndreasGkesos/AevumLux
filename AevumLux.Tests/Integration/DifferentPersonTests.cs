@@ -49,14 +49,69 @@ public class DifferentPersonTests(AnotherPersonIdp idp)
         Assert.Equal("alice-001", IdpClient.Claims(alice.Body.GetProperty("access_token").GetString()!).GetProperty("sub").GetString());
         Assert.Equal("invalid_grant", IdpClient.Error(old.Body));
     }
+
+    private const string DeviceGrant = "urn:ietf:params:oauth:grant-type:device_code";
+
+    private async Task<(string DeviceCode, string UserCode)> StartDeviceFlowAsync()
+    {
+        var (_, body) = await NewClient().PostFormAsync("/connect/device", ("client_id", "dc-happy-path"), ("scope", "api"));
+        return (body.GetProperty("device_code").GetString()!, body.GetProperty("user_code").GetString()!);
+    }
+
+    private Task<(HttpStatusCode Status, System.Text.Json.JsonElement Body)> PollDeviceAsync(string deviceCode) =>
+        NewClient().PostFormAsync("/connect/token", ("grant_type", DeviceGrant), ("client_id", "dc-happy-path"), ("device_code", deviceCode));
+
+    /// <summary>Signs in on the verification page as the given person. Returns the page the sign-in leads to.</summary>
+    private async Task<string> SignInOnVerificationPageAsync(string userCode, string username, string password, HttpClient phone)
+    {
+        var login = await phone.PostAsync($"{idp.BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["username"] = username, ["password"] = password, ["user_code"] = userCode,
+        }));
+        return login.Headers.Location is null
+            ? await login.Content.ReadAsStringAsync()
+            : await (await phone.GetAsync(new Uri(new Uri(idp.BaseUrl), login.Headers.Location))).Content.ReadAsStringAsync();
+    }
+
+    [Fact]
+    public async Task The_device_flow_signs_in_the_person_the_scenario_file_names()
+    {
+        var (deviceCode, userCode) = await StartDeviceFlowAsync();
+        using var phone = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() });
+
+        var page = await SignInOnVerificationPageAsync(userCode, "alice", "alice-password", phone);
+        var token = Regex.Match(page, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        Assert.NotEmpty(token);
+        await phone.PostAsync($"{idp.BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["user_code"] = userCode, ["decision"] = "allow", ["__RequestVerificationToken"] = token,
+        }));
+        var (status, body) = await PollDeviceAsync(deviceCode);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("alice-001", IdpClient.Claims(body.GetProperty("access_token").GetString()!).GetProperty("sub").GetString());
+    }
+
+    [Fact]
+    public async Task The_old_default_person_cannot_sign_in_on_the_verification_page_when_the_file_names_someone_else()
+    {
+        var (deviceCode, userCode) = await StartDeviceFlowAsync();
+        using var phone = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() });
+
+        var page = await SignInOnVerificationPageAsync(userCode, "test-user", "test-password", phone);
+        var (_, body) = await PollDeviceAsync(deviceCode);
+
+        Assert.Contains("Incorrect username, password, or code", page);
+        Assert.Equal("authorization_pending", IdpClient.Error(body));
+    }
 }
 
-/// <summary>A test server whose two sign-in scenarios (the code flow and the password grant) are for Alice, not for the usual person.</summary>
+/// <summary>A test server whose three sign-in scenarios (the code flow, the password grant and the device flow) are for Alice, not for the usual person.</summary>
 public sealed class AnotherPersonIdp : TestIdp
 {
     protected override Action<string>? EditScenarios => folder =>
     {
-        foreach (var file in new[] { "ac-happy-path.json", "ropc-happy-path.json" })
+        foreach (var file in new[] { "ac-happy-path.json", "ropc-happy-path.json", "dc-happy-path.json" })
         {
             var path = Path.Combine(folder, file);
             var text = File.ReadAllText(path);

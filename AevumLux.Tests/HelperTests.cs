@@ -80,3 +80,51 @@ public class TokenShapeTests
     public void Problem_is_set_unless_there_are_three_segments(string token, bool hasProblem) =>
         Assert.Equal(hasProblem, TokenShape.Problem(token) is not null);
 }
+
+public class ExtraParametersTests
+{
+    [Fact]
+    public void Each_line_is_a_name_and_value_and_the_value_may_contain_equals_signs()
+    {
+        var parsed = ExtraParameters.Parse("audience=https://api.test\naccess_type = offline \nhint=a=b");
+
+        Assert.Equal([("audience", "https://api.test"), ("access_type", "offline"), ("hint", "a=b")], parsed);
+    }
+
+    [Theory]
+    [InlineData("a=1\rb=2")]
+    [InlineData("a=1\r\nb=2")]
+    [InlineData("a=1\n\n\nb=2\n")]
+    public void Any_line_ending_and_blank_lines_are_accepted(string text) =>
+        Assert.Equal(["a", "b"], ExtraParameters.Parse(text).Select(p => p.Name));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  \n ")]
+    public void Nothing_typed_means_no_parameters(string? text) => Assert.Empty(ExtraParameters.Parse(text));
+
+    [Fact]
+    public void A_value_may_be_empty() =>
+        Assert.Equal([("prompt", "")], ExtraParameters.Parse("prompt="));
+
+    [Theory]
+    [InlineData("justaname")]
+    [InlineData("=value")]
+    [InlineData("  =value")]
+    public void A_line_without_a_name_before_the_equals_sign_is_refused(string text) =>
+        Assert.Contains("name=value", Assert.Throws<FormatException>(() => ExtraParameters.Parse(text)).Message);
+
+    [Theory]
+    [InlineData("state=x")]
+    [InlineData("Nonce=x")]
+    [InlineData("code_challenge=x")]
+    [InlineData("scope=x")]
+    [InlineData("redirect_uri=x")]
+    public void A_parameter_the_simulator_sets_itself_is_refused_whatever_its_case(string text) =>
+        Assert.Contains("can't be an extra parameter", Assert.Throws<FormatException>(() => ExtraParameters.Parse(text)).Message);
+
+    [Fact]
+    public void A_name_listed_twice_is_refused_whatever_its_case() =>
+        Assert.Contains("listed twice", Assert.Throws<FormatException>(() => ExtraParameters.Parse("audience=a\nAudience=b")).Message);
+}

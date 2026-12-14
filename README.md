@@ -52,7 +52,6 @@ The code the guides show is in [`samples/`](samples), as projects that run: an O
 
 Known issues, most important first:
 
-- **The app is on .NET 8 and Windows App SDK 1.6**, which are no longer supported. The bundled test server and the guide samples are on .NET 10.
 - **Introspection guidance is incomplete.** An `active` token still needs its audience and scope checked.
 - **No summary of the steps.** The "In your app" notes are spread over the step cards, with no single copy that uses your values.
 - **Some provider errors only show in the sign-in window:** an error page sent with status 200, reached through a redirect, or shown after the login form is submitted.
@@ -108,9 +107,9 @@ Logs (`aevumlux-{date}.log`) live at `%LOCALAPPDATA%\AevumLux\Logs\` — daily r
 ### Prerequisites
 
 - Windows 10 version 1809 or later (Windows 11 recommended)
-- Visual Studio 2022 17.8+ with the **Windows application development** workload
-- .NET 8 SDK (the app) and .NET 10 SDK (the test server, when building from source)
-- Windows App SDK 1.6
+- Visual Studio 2026 with the **Windows application development** workload
+- .NET 10 SDK
+- Windows App SDK 1.8 (installed by NuGet)
 
 ### Build and run
 

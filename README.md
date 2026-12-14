@@ -116,7 +116,7 @@ Logs (`aevumlux-{date}.log`) live at `%LOCALAPPDATA%\AevumLux\Logs\` — daily r
 ```
 git clone https://github.com/AndreasGkesos/AevumLux.git
 cd AevumLux
-# Open AevumLux.sln in Visual Studio 2022
+# Open AevumLux.sln in Visual Studio 2026
 # Set AevumLux as the startup project
 # Build and run (x64 recommended)
 ```

@@ -52,9 +52,10 @@ public class ScenarioTests(TestIdp idp)
     [InlineData("api offline_access")] // nothing to refresh without a user
     public async Task A_client_cannot_ask_for_scopes_it_was_not_given(string scope)
     {
-        var (status, _) = await NewClient().ClientCredentialsAsync("cc-happy-path", "happy-path-secret", scope);
+        var (status, body) = await NewClient().ClientCredentialsAsync("cc-happy-path", "happy-path-secret", scope);
 
-        Assert.NotEqual(HttpStatusCode.OK, status);
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Contains(IdpClient.Error(body), new[] { "invalid_scope", "invalid_request" });
     }
 
     [Fact]
@@ -219,8 +220,9 @@ public class ScenarioTests(TestIdp idp)
         var (_, challenge) = IdpClient.NewPkce();
 
         // ac-narrow-scope may use "api" and "offline_access", not "profile".
-        var (_, location) = await NewClient().AuthorizeAsync("ac-narrow-scope", "api profile", challenge);
+        var (status, location) = await NewClient().AuthorizeAsync("ac-narrow-scope", "api profile", challenge);
 
+        Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Null(IdpClient.QueryValue(location, "code"));
     }
 
@@ -326,7 +328,7 @@ public class DeviceFlowTests(TestIdp idp)
         _device.PostFormAsync("/connect/token", ("grant_type", GrantType), ("client_id", clientId), ("device_code", deviceCode));
 
     /// <summary>Signs in on the verification page, then presses Allow or Deny, like a person on their phone.</summary>
-    private async Task DecideAsync(string userCode, string decision)
+    private async Task DecideAsync(string userCode, string decision, bool sendToken = true)
     {
         var handler = new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() };
         using var phone = new HttpClient(handler);
@@ -341,7 +343,7 @@ public class DeviceFlowTests(TestIdp idp)
 
         await phone.PostAsync($"{idp.BaseUrl}/connect/verify", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["user_code"] = userCode, ["decision"] = decision, ["__RequestVerificationToken"] = token,
+            ["user_code"] = userCode, ["decision"] = decision, ["__RequestVerificationToken"] = sendToken ? token : "",
         }));
     }
 
@@ -375,8 +377,8 @@ public class DeviceFlowTests(TestIdp idp)
     {
         var (deviceCode, userCode) = await StartAsync("dc-happy-path");
 
-        // A link or an image on another site can only send a GET, and a POST needs the token from the page.
-        await _device.PostFormAsync("/connect/verify", ("user_code", userCode), ("decision", "allow"));
+        // Signed in, but a POST from another site cannot know the token that is on the page.
+        await DecideAsync(userCode, "allow", sendToken: false);
         var (_, body) = await PollAsync("dc-happy-path", deviceCode);
 
         Assert.Equal("authorization_pending", IdpClient.Error(body));

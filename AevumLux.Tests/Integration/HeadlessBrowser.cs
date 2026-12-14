@@ -22,6 +22,12 @@ public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHand
     /// <summary>Set to refuse to sign in, as a person pressing Cancel would.</summary>
     public bool Decline { get; set; }
 
+    /// <summary>Set to make the server answer a different login than the one AevumLux started: the state comes back changed.</summary>
+    public bool TamperState { get; set; }
+
+    /// <summary>Set to sign in with another nonce than the one AevumLux sent, so the ID token carries the wrong one.</summary>
+    public bool TamperNonce { get; set; }
+
     public async Task<Uri> CaptureRedirectAsync(
         Uri authorizeUrl, string redirectUri,
         Action<HttpRequestDetail>? onLoginSubmitted = null, Action? onPageShown = null,
@@ -43,10 +49,13 @@ public sealed class HeadlessBrowser(string baseUrl) : IAuthorizationRedirectHand
         form["password"] = "test-password";
         if (Decline)
             form["decline"] = "1";
+        if (TamperNonce && form.ContainsKey("nonce"))
+            form["nonce"] = "not-the-nonce-that-was-sent";
 
         onLoginSubmitted?.Invoke(new HttpRequestDetail { Method = "POST", Url = authorizeUrl.ToString(), Body = string.Join("&", form.Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value)}")) });
         var response = await _http.PostAsync(authorizeUrl, new FormUrlEncodedContent(form), cancellationToken);
-        return response.Headers.Location ?? throw new InvalidOperationException($"The server did not redirect (HTTP {(int)response.StatusCode}).");
+        var location = response.Headers.Location ?? throw new InvalidOperationException($"The server did not redirect (HTTP {(int)response.StatusCode}).");
+        return TamperState ? new Uri(Regex.Replace(location.OriginalString, "([?&])state=[^&]*", "$1state=another-login")) : location;
     }
 
     /// <summary>The device flow: someone opens the verification page on another device, signs in, and presses Allow.</summary>

@@ -92,7 +92,7 @@ Planned, not started: a sign-out flow, calling your API with a token, and the sy
 | Layer | Technology |
 |---|---|
 | UI Framework | WinUI 3 with Windows App SDK |
-| Language | C# on .NET 8 |
+| Language | C# on .NET 10 |
 | MVVM | CommunityToolkit.Mvvm (source generators) |
 | OIDC and OAuth requests | Written by hand over `HttpClient`, so every request can be shown |
 | JWT | System.IdentityModel.Tokens.Jwt |
@@ -144,7 +144,7 @@ To run the tests: `dotnet test AevumLux.Tests` (about 30 seconds; the integratio
 
 ### Trying Flow Simulator
 
-Flow Simulator needs a running OAuth/OIDC server to actually call. This repo includes one for exactly that — `AevumLux.TestIdentityServer`, a small self-hosted OpenIddict-based server with eighteen pre-seeded test scenarios (happy paths, common mistakes, a provider error page, an ID token that must be rejected, a user who cancels, Entra-style `scp` and `roles` claims, a narrower scope than asked for, and expired codes and tokens). Picking one selects its flow; client secrets and test users are listed in `SCENARIOS.md`. The main app manages it for you:
+Flow Simulator needs a running OAuth/OIDC server to actually call. This repo includes one for exactly that — `AevumLux.TestIdentityServer`, a small self-hosted OpenIddict-based server with twenty pre-seeded test scenarios (happy paths, common mistakes, a provider error page, an ID token that must be rejected, a user who cancels, Entra-style `scp` and `roles` claims, a narrower scope than asked for, and expired codes and tokens). Picking one selects its flow; client secrets and test users are listed in `SCENARIOS.md`. The main app manages it for you:
 
 - Each scenario client behaves like a separate provider: it can ask only for the scopes registered for it, and anything else is refused. `AevumLux.TestIdentityServer/SCENARIOS.md` lists them.
 - On first run, AevumLux automatically publishes `AevumLux.TestIdentityServer` as a self-contained executable into a `TestIdp\` folder next to its own `.exe` — no manual `dotnet run`, no second terminal.

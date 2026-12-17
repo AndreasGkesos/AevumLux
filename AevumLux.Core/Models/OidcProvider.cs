@@ -26,6 +26,12 @@ public sealed class OidcProvider
     /// </summary>
     public bool SecretInHeader { get; set; }
 
+    /// <summary>
+    /// Whether the app is a single-page app. Flow Simulator then sends its requests with the Origin header a
+    /// browser adds, and reports whether the provider allows that origin (CORS).
+    /// </summary>
+    public bool SendAsBrowserApp { get; set; }
+
     /// <summary>Gets or sets the environment label (e.g. Development, Staging, Production).</summary>
     public string Environment { get; set; } = ProviderEnvironment.Development;
 

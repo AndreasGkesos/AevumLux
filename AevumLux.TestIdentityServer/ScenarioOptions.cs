@@ -52,6 +52,13 @@ public sealed class ScenarioClient
     public List<string> RedirectUris { get; set; } = [];
 
     /// <summary>
+    /// Web origins of single-page apps that may call this server from a browser: the discovery document,
+    /// the keys, the token endpoint and UserInfo answer them with the CORS headers a browser needs. An origin
+    /// listed by no client gets none, as at most providers. Leave empty for a client that is not a browser app.
+    /// </summary>
+    public List<string> CorsOrigins { get; set; } = [];
+
+    /// <summary>
     /// When true, this client is public (no client_secret) and must use PKCE.
     /// Applies to authorization_code clients only.
     /// </summary>

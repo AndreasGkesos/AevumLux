@@ -20,6 +20,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
     private readonly HttpClient _httpClient;
     private readonly IAuthorizationRedirectHandler _redirectHandler;
     private readonly ITokenValidationService _tokenValidationService;
+    private readonly BrowserAccessProbe _browserProbe;
 
     /// <summary>
     /// Static explanation text for every OAuth 2.0 / OIDC parameter Flow Simulator can show,
@@ -97,6 +98,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         _tokenValidationService = Guard.AgainstNull(tokenValidationService, nameof(tokenValidationService));
         _httpClient = Guard.AgainstNull(httpClient, nameof(httpClient));
         _redirectHandler = Guard.AgainstNull(redirectHandler, nameof(redirectHandler));
+        _browserProbe = new BrowserAccessProbe(httpClient);
     }
 
     /// <inheritdoc/>
@@ -411,7 +413,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         {
             StepNumber = ++step,
             Title = "Client calls the token endpoint",
-            InYourApp = "Your step 3. Exchange the code for tokens.\nYou need: token_endpoint, the code, your saved code_verifier, client_id and the same redirect_uri.\nDo: POST them as a form (application/x-www-form-urlencoded) with grant_type=authorization_code. The code works once.\n• SPA: use fetch, with no client secret. The provider must allow your origin (CORS).\n• Server web app: call from the backend and add the client secret, in the body or a Basic header, as your provider expects.\n• Desktop or mobile: call it directly, with no client secret. Google is an exception: send the secret it issues, but don't treat it as secret.",
+            InYourApp = "Your step 3. Exchange the code for tokens.\nYou need: token_endpoint, the code, your saved code_verifier, client_id and the same redirect_uri.\nDo: POST them as a form (application/x-www-form-urlencoded) with grant_type=authorization_code. The code works once.\n• SPA: use fetch, with no client secret. The provider must allow your origin (CORS): tick 'Check browser access' to see whether it does.\n• Server web app: call from the backend and add the client secret, in the body or a Basic header, as your provider expects.\n• Desktop or mobile: call it directly, with no client secret. Google is an exception: send the secret it issues, but don't treat it as secret.",
             Explanation = "AevumLux sends the authorization code plus the original code_verifier directly to the token endpoint — server-to-server this time, not through the browser.",
             Status = FlowStepStatus.InProgress,
             StartedAt = DateTime.UtcNow,
@@ -448,7 +450,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         // shared by flows that don't split request/response into separate steps) — here, only
         // the Request half belongs on this step; the Response is moved to its own step below so
         // the two aren't shown twice.
-        await ExecuteTokenRequestAsync(exchangeRequestStep, discovery.TokenEndpoint!, provider, formValues, cancellationToken, exchangeParameters);
+        var browserAccess = StartBrowserAccess(provider);
+        await ExecuteTokenRequestAsync(exchangeRequestStep, discovery.TokenEndpoint!, provider, formValues, cancellationToken, exchangeParameters, browserAccess);
         var tokenResponse = exchangeRequestStep.Response;
         var tokenStatus = exchangeRequestStep.Status;
         var tokenError = exchangeRequestStep.Error;
@@ -477,6 +480,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
                 : null,
         };
         AnnotateTokenResponseParameters(tokenResponseStep.Response);
+        tokenResponseStep.BrowserAccess = await CompleteBrowserAccessAsync(browserAccess, provider, discovery, tokenResponse?.Body, cancellationToken);
         yield return tokenResponseStep;
 
         // Step 8: with openid, the client must check the ID token before trusting who signed in.
@@ -1263,7 +1267,8 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             parameters.Add(Explain("scope_refresh", provider.Scopes, "scope"));
         }
 
-        await ExecuteTokenRequestAsync(requestStep, discovery.TokenEndpoint!, provider, formValues, cancellationToken, parameters);
+        var browserAccess = StartBrowserAccess(provider);
+        await ExecuteTokenRequestAsync(requestStep, discovery.TokenEndpoint!, provider, formValues, cancellationToken, parameters, browserAccess);
         var response = requestStep.Response;
         var status = requestStep.Status;
         var error = requestStep.Error;
@@ -1289,6 +1294,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             ResponseExplanation = status == FlowStepStatus.Success ? "The token endpoint returned a valid token response." : null,
         };
         AnnotateTokenResponseParameters(responseStep.Response);
+        responseStep.BrowserAccess = await CompleteBrowserAccessAsync(browserAccess, provider, discovery, response?.Body, cancellationToken);
         yield return responseStep;
 
         if (status == FlowStepStatus.Success && HasIdToken(response?.Body))
@@ -1747,14 +1753,60 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
         request.Parameters.Add(Explain("authorization_header", authorization, "Authorization header"));
     }
 
+    /// <summary>The start of the browser check, or null when the run did not ask for it.</summary>
+    private static BrowserAccessResult? StartBrowserAccess(OidcProvider provider)
+    {
+        if (!provider.SendAsBrowserApp)
+            return null;
+
+        return BrowserAccessRules.OriginOf(provider.RedirectUri) is { } origin
+            ? new BrowserAccessResult { Origin = origin }
+            : new BrowserAccessResult { NotChecked = $"Browser access was not checked: the redirect URI '{provider.RedirectUri}' is not a web address, so there is no origin to send." };
+    }
+
+    /// <summary>
+    /// Adds the other two requests a single-page app makes of the provider, the discovery document and
+    /// (when there is an access token) UserInfo, to what the token request already found.
+    /// </summary>
+    private async Task<BrowserAccessResult?> CompleteBrowserAccessAsync(
+        BrowserAccessResult? browserAccess, OidcProvider provider, DiscoveryDocument discovery, string? tokenResponseBody, CancellationToken cancellationToken)
+    {
+        if (browserAccess is null || browserAccess.NotChecked is not null)
+            return browserAccess;
+
+        var origin = browserAccess.Origin;
+        browserAccess.Checks.InsertRange(0, await _browserProbe.GetAsync("Discovery document", DiscoveryService.BuildDiscoveryUrl(provider.IssuerUrl), origin, null, cancellationToken));
+
+        if (AccessTokenOf(tokenResponseBody) is { } accessToken && !string.IsNullOrWhiteSpace(discovery.UserinfoEndpoint))
+            browserAccess.Checks.AddRange(await _browserProbe.GetAsync("UserInfo endpoint", discovery.UserinfoEndpoint, origin, accessToken, cancellationToken));
+
+        return browserAccess;
+    }
+
+    private static string? AccessTokenOf(string? tokenResponseBody)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(tokenResponseBody ?? string.Empty);
+            return doc.RootElement.ValueKind == JsonValueKind.Object ? ReadString(doc.RootElement, "access_token") : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private async Task ExecuteTokenRequestAsync(
         FlowStep step,
         string tokenEndpoint,
         OidcProvider provider,
         Dictionary<string, string> formValues,
         CancellationToken cancellationToken,
-        List<ParameterExplanation>? parameters = null)
+        List<ParameterExplanation>? parameters = null,
+        BrowserAccessResult? browserAccess = null)
     {
+        // Set only when the run asked for the browser check and the redirect URI has a web origin.
+        var origin = browserAccess?.NotChecked is null ? browserAccess?.Origin : null;
         var tokenExtras = ExtraParameters.Parse(provider.TokenParameters);
         foreach (var (name, value) in tokenExtras)
             formValues[name] = value;
@@ -1768,14 +1820,24 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             Parameters = [.. parameters ?? [], .. tokenExtras.Select(ExplainExtra)],
         };
         ShowBasicAuthorization(step.Request, authorization);
+        if (origin is not null)
+            step.Request.Headers["Origin"] = origin;
 
         try
         {
+            // A form post with no Authorization header needs no preflight; with one, the browser asks first.
+            if (origin is not null && authorization is not null)
+                browserAccess!.Checks.Add(await _browserProbe.PreflightAsync("Token endpoint: preflight", tokenEndpoint, "POST", ["authorization"], origin, cancellationToken));
+
             using var content = new FormUrlEncodedContent(formValues);
             using var request = new HttpRequestMessage(HttpMethod.Post, tokenEndpoint) { Content = content };
             if (authorization is not null)
                 request.Headers.TryAddWithoutValidation("Authorization", authorization);
+            if (origin is not null)
+                request.Headers.TryAddWithoutValidation("Origin", origin);
             using var response = await _httpClient.SendAsync(request, cancellationToken);
+            if (origin is not null)
+                browserAccess!.Checks.Add(BrowserAccessRules.CheckAnswer("Token endpoint", origin, response));
 
             var rawBody = await response.Content.ReadAsStringAsync(cancellationToken);
 

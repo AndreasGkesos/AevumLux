@@ -94,7 +94,7 @@
                             <TextBox
                                 Header="Redirect URI"
                                 Text="{x:Bind ViewModel.RedirectUri, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                Visibility="{x:Bind ViewModel.SelectedFlow, Mode=OneWay, Converter={StaticResource FlowUsesRedirectUriToVisibilityConverter}}" />
+                                Visibility="{x:Bind ViewModel.ShowRedirectUri, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                             <TextBox
                                 Header="Scope"
@@ -155,6 +155,12 @@
                                 Content="Send the client secret in an Authorization header (some providers require this)"
                                 IsChecked="{x:Bind ViewModel.SecretInHeader, Mode=TwoWay}"
                                 Visibility="{x:Bind ViewModel.ShowSecretOptions, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                            <CheckBox
+                                Content="Check browser access (CORS): send the requests with an Origin header, as a single-page app would"
+                                IsChecked="{x:Bind ViewModel.SendAsBrowserApp, Mode=TwoWay}"
+                                ToolTipService.ToolTip="The origin comes from the Redirect URI. AevumLux is not a browser: it reports what a browser would do with the answers."
+                                Visibility="{x:Bind ViewModel.ShowBrowserOption, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                             <CheckBox
                                 Content="Send the Scope box with the refresh, to ask for fewer scopes"
@@ -584,6 +590,41 @@
                                             Opacity="0.7"
                                             TextWrapping="Wrap"
                                             Visibility="{x:Bind ResponseExplanation, Converter={StaticResource NullToVisibilityConverter}}" />
+
+                                        <!-- Browser access (CORS): only when the run asked for it -->
+                                        <Border
+                                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="10"
+                                            Visibility="{x:Bind BrowserAccess, Converter={StaticResource NullToVisibilityConverter}}">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Text="Browser access (CORS)" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                                                <TextBlock
+                                                    Text="{x:Bind BrowserAccess.Headline}"
+                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                    TextWrapping="Wrap" />
+                                                <ItemsControl ItemsSource="{x:Bind BrowserAccess.Checks}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="models:BrowserAccessCheck">
+                                                            <Grid ColumnSpacing="8" Margin="0,4,0,0">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="{x:Bind Mark}" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{x:Bind Passed, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                                <TextBlock Grid.Column="0" Text="{x:Bind Mark}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind Passed, Converter={StaticResource BoolToInverseVisibilityConverter}}" />
+                                                                <StackPanel Grid.Column="1" Spacing="2">
+                                                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                                                                    <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
 
                                         <StackPanel Visibility="{Binding ElementName=RootPage, Path=ViewModel.ShowExplanations, Converter={StaticResource BoolToVisibilityConverter}}">
                                             <Border

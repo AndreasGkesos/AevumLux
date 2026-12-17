@@ -238,6 +238,111 @@ public class FlowSimulatorTests(TestIdp idp, ITestOutputHelper output) : IDispos
         return tokens.GetProperty("refresh_token").GetString()!;
     }
 
+    // ---- Browser access (CORS)
+
+    private static OidcProvider AsBrowserApp(OidcProvider provider, string redirectUri)
+    {
+        provider.SendAsBrowserApp = true;
+        provider.RedirectUri = redirectUri;
+        return provider;
+    }
+
+    private static BrowserAccessResult BrowserAccessOf(List<FlowStep> steps) =>
+        steps.Single(x => x.BrowserAccess is not null).BrowserAccess!;
+
+    [Fact(Timeout = 30000)]
+    public async Task A_single_page_app_at_an_allowed_origin_can_read_every_answer()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-spa", "openid api offline_access");
+        AsBrowserApp(provider, "http://localhost:7890/callback");
+
+        var steps = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        Assert.All(steps, x => Assert.Equal(FlowStepStatus.Success, x.Status));
+        var access = BrowserAccessOf(steps);
+        Assert.Equal("http://localhost:7890", access.Origin);
+        Assert.True(access.Allowed, string.Join("; ", access.Checks.Select(c => $"{c.Name}: {c.Detail}")));
+        Assert.Equal(["Discovery document", "Token endpoint", "UserInfo endpoint: preflight", "UserInfo endpoint"], access.Checks.Select(c => c.Name));
+        // The step that shows the request is the one that shows the Origin header, and the answer card carries the verdict.
+        Assert.Equal("http://localhost:7890", steps.Single(x => x.Request?.Url.EndsWith("/connect/token") == true).Request!.Headers["Origin"]);
+        Assert.Equal("Identity provider validates and issues tokens", steps.Single(x => x.BrowserAccess is not null).Title);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task An_origin_the_server_does_not_know_signs_in_but_is_blocked_from_every_answer()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-spa-no-cors", "openid api offline_access");
+        AsBrowserApp(provider, "http://localhost:7891/callback");
+
+        var steps = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        Assert.All(steps, x => Assert.Equal(FlowStepStatus.Success, x.Status));   // the server handled the requests
+        var access = BrowserAccessOf(steps);
+        Assert.False(access.Allowed);
+        // The preflight comes first for UserInfo, fails, and a browser would not go on to send the request itself.
+        Assert.Equal(["Discovery document", "Token endpoint", "UserInfo endpoint: preflight"], access.Checks.Select(c => c.Name));
+        Assert.All(access.Checks, c => Assert.False(c.Passed));
+        Assert.Contains(access.Checks, c => c.Detail.Contains("no Access-Control-Allow-Origin"));
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task Without_the_option_nothing_is_sent_with_an_Origin_and_nothing_is_reported()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-spa", "openid api offline_access");
+
+        var steps = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, ""));
+
+        Assert.All(steps, x => Assert.Null(x.BrowserAccess));
+        Assert.DoesNotContain("Origin", steps.Single(x => x.Request?.Url.EndsWith("/connect/token") == true).Request!.Headers.Keys);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task A_redirect_URI_that_is_not_a_web_address_is_not_checked_and_says_why()
+    {
+        var (provider, discovery) = await ProviderAsync("ac-spa", "openid api offline_access");
+        AsBrowserApp(provider, "http://localhost:7890/callback");
+        var refreshToken = await GetRefreshTokenAsync("ac-spa");
+        provider.RedirectUri = "com.example.app:/callback";
+
+        var steps = await RunAsync(Simulator().SimulateRefreshTokenAsync(provider, discovery, refreshToken, ""));
+
+        var access = BrowserAccessOf(steps);
+        Assert.Contains("not a web address", access.NotChecked);
+        Assert.Empty(access.Checks);
+        Assert.DoesNotContain("Origin", steps[0].Request!.Headers.Keys);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task A_refresh_is_checked_the_same_way()
+    {
+        var refreshToken = await GetRefreshTokenAsync("ac-spa");
+        var (provider, discovery) = await ProviderAsync("ac-spa", "api offline_access");
+        AsBrowserApp(provider, "http://localhost:7890/callback");
+
+        var steps = await RunAsync(Simulator().SimulateRefreshTokenAsync(provider, discovery, refreshToken, ""));
+
+        Assert.All(steps, x => Assert.Equal(FlowStepStatus.Success, x.Status));
+        var access = BrowserAccessOf(steps);
+        Assert.True(access.Allowed, string.Join("; ", access.Checks.Select(c => $"{c.Name}: {c.Detail}")));
+        Assert.Contains(access.Checks, c => c.Name == "Token endpoint");
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task A_secret_in_an_Authorization_header_makes_the_browser_ask_first()
+    {
+        // A browser app has no secret, but a provider set up with one shows what the header costs: a preflight.
+        var (provider, discovery) = await ProviderAsync("ac-confidential", "api");
+        AsBrowserApp(provider, "http://localhost:7890/callback");
+        provider.SecretInHeader = true;
+
+        var steps = await RunAsync(Simulator().SimulateAuthorizationCodePkceAsync(provider, discovery, "confidential-secret"));
+
+        var access = BrowserAccessOf(steps);
+        var preflight = access.Checks.Single(c => c.Name == "Token endpoint: preflight");
+        Assert.True(preflight.Passed, preflight.Detail);
+        Assert.Contains("authorization", preflight.Detail);
+    }
+
     // ---- Device Code
 
     [Fact(Timeout = 40000)]

@@ -56,6 +56,8 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowTokenParameters))]
     [NotifyPropertyChangedFor(nameof(SignInParametersHeader))]
     [NotifyPropertyChangedFor(nameof(ExtraTabTitle))]
+    [NotifyPropertyChangedFor(nameof(ShowBrowserOption))]
+    [NotifyPropertyChangedFor(nameof(ShowRedirectUri))]
     private SimulatedFlowType _selectedFlow = SimulatedFlowType.ClientCredentials;
 
     /// <summary>
@@ -243,6 +245,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
             Password = string.Empty;
             RefreshTokenInput = string.Empty;
             SecretInHeader = value.SecretInHeader;
+            SendAsBrowserApp = value.SendAsBrowserApp;
             // So are extra parameters: another provider's would be wrong here.
             SignInParameters = value.SignInParameters ?? string.Empty;
             TokenParameters = value.TokenParameters ?? string.Empty;
@@ -279,6 +282,22 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _secretInHeader;
+
+    /// <summary>Send the requests as a single-page app would, and report whether a browser would let it read the answers.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowRedirectUri))]
+    private bool _sendAsBrowserApp;
+
+    /// <summary>Only the flows a browser app runs have a browser check: signing in, and renewing.</summary>
+    public bool ShowBrowserOption => SelectedFlow is SimulatedFlowType.AuthorizationCodePkce or SimulatedFlowType.RefreshToken;
+
+    /// <summary>
+    /// The redirect URI belongs to the flows that send the person away and back. A refresh has no use for it
+    /// except to say which web origin the app runs on, for the browser check.
+    /// </summary>
+    public bool ShowRedirectUri =>
+        SelectedFlow is SimulatedFlowType.AuthorizationCodePkce or SimulatedFlowType.Implicit
+        || (SelectedFlow == SimulatedFlowType.RefreshToken && SendAsBrowserApp);
 
     /// <summary>Off by default: the Scope box usually still holds what the sign-in asked for.</summary>
     [ObservableProperty]
@@ -348,6 +367,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
         var redirectUri = RedirectUri.Trim();
         var scopes = flow == SimulatedFlowType.RefreshToken && !SendScopeOnRefresh ? string.Empty : Scope.Trim();
         var secretInHeader = SecretInHeader;
+        var sendAsBrowserApp = ShowBrowserOption && SendAsBrowserApp;
         var signInParameters = ShowSignInParameters ? SignInParameters : null;
         var tokenParameters = ShowTokenParameters ? TokenParameters : null;
 
@@ -366,6 +386,7 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
                 RedirectUri = redirectUri,
                 Scopes = scopes,
                 SecretInHeader = secretInHeader,
+                SendAsBrowserApp = sendAsBrowserApp,
                 SignInParameters = signInParameters,
                 TokenParameters = tokenParameters,
             };
@@ -469,7 +490,6 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
     /// <summary>What the user typed, limited to the fields the selected flow actually uses.</summary>
     private object CaptureInput()
     {
-        var usesRedirect = SelectedFlow is SimulatedFlowType.AuthorizationCodePkce or SimulatedFlowType.Implicit;
         var usesSecret = SelectedFlow is not SimulatedFlowType.Implicit;
         var usesPassword = SelectedFlow is SimulatedFlowType.ResourceOwnerPassword;
 
@@ -478,10 +498,11 @@ public sealed partial class FlowSimulatorViewModel : ObservableObject
             flow = SelectedFlow.ToString(),
             issuerUrl = IssuerUrl.Trim(),
             clientId = ClientId.Trim(),
-            redirectUri = usesRedirect ? RedirectUri.Trim() : null,
+            redirectUri = ShowRedirectUri ? RedirectUri.Trim() : null,
             scope = SelectedFlow is SimulatedFlowType.RefreshToken && !SendScopeOnRefresh ? null : Scope.Trim(),
             clientSecret = usesSecret ? ClientSecret.Trim() : null,
             secretInHeader = usesSecret && SecretInHeader,
+            sendAsBrowserApp = ShowBrowserOption && SendAsBrowserApp,
             signInParameters = ShowSignInParameters && !string.IsNullOrWhiteSpace(SignInParameters) ? SignInParameters : null,
             tokenParameters = ShowTokenParameters && !string.IsNullOrWhiteSpace(TokenParameters) ? TokenParameters : null,
             username = usesPassword ? Username.Trim() : null,

@@ -112,7 +112,7 @@ public sealed class DiscoveryService : IDiscoveryService
         return $"{uri.GetLeftPart(UriPartial.Authority)}/.well-known/oauth-authorization-server{path}";
     }
 
-    private static string BuildDiscoveryUrl(string issuerUrl)
+    internal static string BuildDiscoveryUrl(string issuerUrl)
     {
         var trimmed = issuerUrl.TrimEnd('/');
         return trimmed.EndsWith(WellKnownSuffix, StringComparison.OrdinalIgnoreCase)

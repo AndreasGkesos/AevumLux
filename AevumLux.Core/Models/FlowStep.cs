@@ -35,6 +35,9 @@ public sealed class FlowStep
     /// <summary>Gets or sets the HTTP response details for this step, if applicable.</summary>
     public HttpResponseDetail? Response { get; set; }
 
+    /// <summary>What a browser would allow a single-page app to read, when the run asked for that check.</summary>
+    public BrowserAccessResult? BrowserAccess { get; set; }
+
     /// <summary>Gets or sets the plain English explanation of the response or error.</summary>
     public string? ResponseExplanation { get; set; }
 

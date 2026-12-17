@@ -53,6 +53,28 @@ public static class ScenarioProviderSeeds
         },
         new OidcProvider
         {
+            Id = "scenario-ac-spa",
+            Name = "AC — Single-page App",
+            IssuerUrl = IssuerUrl,
+            ClientId = "ac-spa",
+            RedirectUri = "http://localhost:7890/callback",
+            Scopes = "openid api offline_access",
+            SendAsBrowserApp = true,
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
+            Id = "scenario-ac-spa-no-cors",
+            Name = "AC — Single-page App, Origin Not Allowed",
+            IssuerUrl = IssuerUrl,
+            ClientId = "ac-spa-no-cors",
+            RedirectUri = "http://localhost:7891/callback",
+            Scopes = "openid api offline_access",
+            SendAsBrowserApp = true,
+            Source = ProviderSource.Scenario,
+        },
+        new OidcProvider
+        {
             Id = "scenario-ac-confidential",
             Name = "AC — Confidential Client",
             IssuerUrl = IssuerUrl,

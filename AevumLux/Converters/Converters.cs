@@ -91,18 +91,6 @@ public sealed class FlowTypeToVisibilityConverter : IValueConverter
         throw new NotSupportedException();
 }
 
-/// <summary>Returns Visible when the bound <see cref="SimulatedFlowType"/> uses a browser redirect (Authorization Code + PKCE or Implicit), Collapsed otherwise.</summary>
-public sealed class FlowUsesRedirectUriToVisibilityConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is SimulatedFlowType.AuthorizationCodePkce or SimulatedFlowType.Implicit
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
-}
-
 /// <summary>Returns Visible when the bound <see cref="FlowStepStatus"/> is Success, Collapsed otherwise.</summary>
 public sealed class FlowStepStatusToSuccessVisibilityConverter : IValueConverter
 {

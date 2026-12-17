@@ -54,6 +54,9 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
     private bool _editorSecretInHeader;
 
     [ObservableProperty]
+    private bool _editorSendAsBrowserApp;
+
+    [ObservableProperty]
     private string _editorSignInParameters = string.Empty;
 
     [ObservableProperty]
@@ -103,6 +106,7 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
         EditorRedirectUri = string.Empty;
         EditorScopes = string.Empty;
         EditorSecretInHeader = false;
+        EditorSendAsBrowserApp = false;
         EditorSignInParameters = string.Empty;
         EditorTokenParameters = string.Empty;
         OnPropertyChanged(nameof(IsEditing));
@@ -119,6 +123,7 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
         EditorRedirectUri = provider.RedirectUri ?? string.Empty;
         EditorScopes = provider.Scopes ?? string.Empty;
         EditorSecretInHeader = provider.SecretInHeader;
+        EditorSendAsBrowserApp = provider.SendAsBrowserApp;
         EditorSignInParameters = provider.SignInParameters ?? string.Empty;
         EditorTokenParameters = provider.TokenParameters ?? string.Empty;
         OnPropertyChanged(nameof(IsEditing));
@@ -164,6 +169,7 @@ public sealed partial class ProviderManagerViewModel : ObservableObject
             provider.RedirectUri = EditorRedirectUri.Trim();
             provider.Scopes = EditorScopes.Trim();
             provider.SecretInHeader = EditorSecretInHeader;
+            provider.SendAsBrowserApp = EditorSendAsBrowserApp;
             provider.SignInParameters = EditorSignInParameters.Trim();
             provider.TokenParameters = EditorTokenParameters.Trim();
             provider.UpdatedAt = DateTime.UtcNow;

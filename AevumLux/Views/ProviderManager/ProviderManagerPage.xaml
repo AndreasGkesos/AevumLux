@@ -177,6 +177,10 @@
                         Content="Send the client secret in an Authorization header"
                         IsChecked="{x:Bind ViewModel.EditorSecretInHeader, Mode=TwoWay}" />
 
+                    <CheckBox
+                        Content="Single-page app: check browser access (CORS) in Flow Simulator"
+                        IsChecked="{x:Bind ViewModel.EditorSendAsBrowserApp, Mode=TwoWay}" />
+
                     <TextBox
                         Header="Extra parameters for /authorize or device authorization (optional)"
                         Text="{x:Bind ViewModel.EditorSignInParameters, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

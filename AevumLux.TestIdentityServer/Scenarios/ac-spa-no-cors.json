@@ -1,0 +1,20 @@
+{
+  "name": "ac-spa-no-cors",
+  "description": "A single-page app at an origin the server was never told about (no corsOrigins). The sign-in works, but with 'Check browser access' on, Flow Simulator reports that a browser would hide every answer from the app: no Access-Control-Allow-Origin.",
+  "clients": [
+    {
+      "clientId": "ac-spa-no-cors",
+      "clientSecret": "",
+      "displayName": "AC - Single-page app, origin not allowed",
+      "allowedScopes": [ "openid", "api", "offline_access" ],
+      "grantTypes": [ "authorization_code", "refresh_token" ],
+      "redirectUris": [ "http://localhost:7891/callback" ],
+      "isPublicClient": true,
+      "testUsername": "test-user",
+      "testPassword": "test-password",
+      "testUserId": "test-user-001",
+      "testName": "Test User",
+      "testEmail": "test-user@example.test"
+    }
+  ]
+}

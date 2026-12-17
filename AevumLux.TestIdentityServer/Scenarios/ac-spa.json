@@ -1,0 +1,21 @@
+{
+  "name": "ac-spa",
+  "description": "A single-page app: a public client whose origin the server allows with CORS. With 'Check browser access' on, Flow Simulator reports that a browser could read the discovery document, the token response and UserInfo.",
+  "clients": [
+    {
+      "clientId": "ac-spa",
+      "clientSecret": "",
+      "displayName": "AC - Single-page app",
+      "allowedScopes": [ "openid", "api", "offline_access" ],
+      "grantTypes": [ "authorization_code", "refresh_token" ],
+      "redirectUris": [ "http://localhost:7890/callback" ],
+      "corsOrigins": [ "http://localhost:7890" ],
+      "isPublicClient": true,
+      "testUsername": "test-user",
+      "testPassword": "test-password",
+      "testUserId": "test-user-001",
+      "testName": "Test User",
+      "testEmail": "test-user@example.test"
+    }
+  ]
+}

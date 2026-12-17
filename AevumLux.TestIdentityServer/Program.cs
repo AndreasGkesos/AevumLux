@@ -223,6 +223,36 @@ app.Use(async (httpContext, next) =>
     await next();
 });
 
+// What a single-page app needs from a provider: its public endpoints answer the origins the scenarios list.
+// These are the origins of all clients together, as providers that keep one list for the whole server.
+var corsOrigins = allClients.SelectMany(c => c.CorsOrigins).ToHashSet(StringComparer.Ordinal);
+app.Use(async (httpContext, next) =>
+{
+    var origin = httpContext.Request.Headers.Origin.ToString();
+    var path = httpContext.Request.Path;
+    var isBrowserEndpoint = path.StartsWithSegments("/.well-known") || path == "/connect/token" || path == "/connect/userinfo";
+    if (origin.Length == 0 || !isBrowserEndpoint || !corsOrigins.Contains(origin))
+    {
+        await next();
+        return;
+    }
+
+    httpContext.Response.Headers.AccessControlAllowOrigin = origin;
+    httpContext.Response.Headers.Vary = "Origin";
+
+    // The browser's question before a request with an Authorization header.
+    if (HttpMethods.IsOptions(httpContext.Request.Method))
+    {
+        httpContext.Response.Headers.AccessControlAllowMethods = "GET, POST";
+        httpContext.Response.Headers.AccessControlAllowHeaders = "authorization, content-type";
+        httpContext.Response.Headers.AccessControlMaxAge = "600";
+        httpContext.Response.StatusCode = StatusCodes.Status204NoContent;
+        return;
+    }
+
+    await next();
+});
+
 // Runs before OpenIddict, which would otherwise refuse the request in plain text.
 app.Use(async (httpContext, next) =>
 {

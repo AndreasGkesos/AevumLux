@@ -103,7 +103,8 @@
         <controls:CodeSample Caption="On the wire" Text="GET /connect/authorize?response_type=code&amp;client_id=my-app&#10;  &amp;redirect_uri=http://localhost:7890/callback&amp;scope=openid profile offline_access api&#10;  &amp;state=...&amp;code_challenge=...&amp;code_challenge_method=S256" />
         <TextBlock Style="{StaticResource Body}" Text="state lets the app recognise its own redirect. The app keeps a random code_verifier and sends only its hash. The ASP.NET handler also sends a nonce; oidc-client-ts doesn't." />
         <TextBlock Style="{StaticResource Sub}" Text="The user signs in and is sent back" />
-        <controls:CodeSample Caption="On the wire" Text="GET http://localhost:7890/callback?code=...&amp;state=..." />
+        <controls:CodeSample Caption="On the wire" Text="GET http://localhost:7890/callback?code=...&amp;state=...&amp;iss=http://localhost:5200/" />
+        <TextBlock Style="{StaticResource Body}" Text="iss names the server that sent the user back (RFC 9207). If your provider sends it, compare it with the issuer you started the sign-in at, so a response from another server is refused." />
         <TextBlock Style="{StaticResource Sub}" Text="The app exchanges the code" />
         <controls:CodeSample Caption="On the wire" Text="POST /connect/token&#10;  grant_type=authorization_code&amp;code=...&amp;code_verifier=...&amp;client_id=my-app&amp;redirect_uri=...&#10;&#10;200 { access_token, id_token, refresh_token, expires_in }" />
         <TextBlock Style="{StaticResource Body}" Text="Only the app that has the code_verifier can use the code, once." />

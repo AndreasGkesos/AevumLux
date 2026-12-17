@@ -70,9 +70,10 @@ Known issues, most important first:
 - **No summary of the steps.** The "In your app" notes are spread over the step cards, with no single copy that uses your values.
 - **Some provider errors only show in the sign-in window:** an error page sent with status 200, reached through a redirect, or shown after the login form is submitted.
 
-Planned, not started: a sign-out flow, calling your API with a token, and the system browser as a sign-in option.
+Planned, not started:
 
-- **System browser sign-in** (coming): Flow Simulator will be able to open your real browser and receive the redirect on a local address, instead of the embedded window. That makes it work with providers that refuse embedded browsers (Google), and uses your existing sessions and passkeys.
+- **System browser sign-in** (next): Flow Simulator will be able to open your real browser and receive the redirect on a local address, instead of the embedded window. That makes it work with providers that refuse embedded browsers (Google), and uses your existing sessions and passkeys.
+- A sign-out flow in Flow Simulator, and calling your own API with a token.
 
 ---
 
@@ -110,7 +111,7 @@ Five projects, four of them in one solution (the installer is separate, see belo
 - **AevumLux** — the WinUI 3 desktop app. Strict MVVM: Views are XAML only, all logic lives in ViewModels.
 - **AevumLux.Core** — class library with zero UI dependency. All business logic, services, models and repositories live here, injected through interfaces via `Microsoft.Extensions.DependencyInjection`.
 - **AevumLux.TestIdentityServer** — a small, self-hosted OpenIddict-based OAuth/OIDC server used to drive Flow Simulator's live testing. Runs standalone; see its own `SETUP.md`/`SCENARIOS.md`. It has no user of its own: each scenario file names the person its client signs in (`testUsername`, `testPassword`, `testUserId`, and optionally `testName` and `testEmail`), and the tokens say what that file says, with the name and email only when `profile` and `email` are asked for.
-- **AevumLux.Tests** — xUnit tests: unit tests for the Core logic (token validation, the token and number helpers), and integration tests that start the bundled test server on a free port, check its scenarios over HTTP, and run the Flow Simulator against it with a headless browser (about 150 tests in all). No UI tests.
+- **AevumLux.Tests** — xUnit tests: unit tests for the Core logic (token validation, the token and number helpers), and integration tests that start the bundled test server on a free port, check its scenarios over HTTP, and run the Flow Simulator against it with a headless browser (over 200 tests in all). No UI tests.
 - **AevumLux.Installer** — a WiX Toolset project that packages AevumLux and the published TestIdentityServer into one self-contained MSI installer. Lives outside the `.sln` (a different toolchain, not something you build/debug day to day) — see "Building the installer" below.
 
 App data (`aevumlux.db`, `settings.json`, and the sign-in window's `WebView2` folder) lives at `%LOCALAPPDATA%\AevumLux\` — the app is unpackaged, so no MSIX/`ApplicationData` persistence is used.
@@ -121,7 +122,11 @@ Logs (`aevumlux-{date}.log`) live at `%LOCALAPPDATA%\AevumLux\Logs\` — daily r
 
 ## Getting Started
 
-### Prerequisites
+### Install
+
+Windows 10 version 1809 or later, 64-bit. Download the latest `AevumLux-<version>.msi` from the [Releases](https://github.com/AndreasGkesos/AevumLux/releases) page and run it. There is nothing else to install: .NET, the Windows App Runtime and the bundled test identity server are in the package. The installer is not code-signed, so Windows SmartScreen may warn before it runs. Installing a newer version over an older one upgrades it.
+
+### Prerequisites (to build it yourself)
 
 - Windows 10 version 1809 or later (Windows 11 recommended)
 - Visual Studio 2026 with the **Windows application development** workload
@@ -144,7 +149,7 @@ To run the tests: `dotnet test AevumLux.Tests` (about 30 seconds; the integratio
 
 ### Trying Flow Simulator
 
-Flow Simulator needs a running OAuth/OIDC server to actually call. This repo includes one for exactly that — `AevumLux.TestIdentityServer`, a small self-hosted OpenIddict-based server with twenty pre-seeded test scenarios (happy paths, common mistakes, a provider error page, an ID token that must be rejected, a user who cancels, Entra-style `scp` and `roles` claims, a narrower scope than asked for, and expired codes and tokens). Picking one selects its flow; client secrets and test users are listed in `SCENARIOS.md`. The main app manages it for you:
+Flow Simulator needs a running OAuth/OIDC server to actually call. This repo includes one for exactly that — `AevumLux.TestIdentityServer`, a small self-hosted OpenIddict-based server with twenty pre-seeded test scenarios (happy paths, common mistakes, a provider error page, an ID token that must be rejected, a user who cancels, Entra-style `scp` and `roles` claims, a narrower scope than asked for, a single-page app with and without CORS, and expired codes and tokens). Picking one selects its flow; client secrets and test users are listed in `SCENARIOS.md`. The main app manages it for you:
 
 - Each scenario client behaves like a separate provider: it can ask only for the scopes registered for it, and anything else is refused. `AevumLux.TestIdentityServer/SCENARIOS.md` lists them.
 - On first run, AevumLux automatically publishes `AevumLux.TestIdentityServer` as a self-contained executable into a `TestIdp\` folder next to its own `.exe` — no manual `dotnet run`, no second terminal.
@@ -166,7 +171,7 @@ from the repo root. This publishes both `AevumLux` and `AevumLux.TestIdentitySer
 
 The installer places `AevumLux.exe` and a bundled, pre-published `TestIdp\` folder side by side in `Program Files\AevumLux\<version>\` (each version gets its own folder, so an upgrade cannot lose files) — the same relative layout as a dev build, so the running app finds the test IdP identically either way. It also copies `ReadMe.txt` and `Scenarios.md` alongside the installed exe, since an installed-only user has no repo to read those from.
 
-Run it again after changing app or test-server code to cut a new installer build. `AevumLux/AevumLux.csproj`'s `<Version>` is the single source of truth — bump it before a real release and `build-installer.bat` reads it automatically, passing it into `Product.wxs` as a preprocessor variable, so both the app's assembly version and the MSI's package version always match with no separate edit. Installing a newer version over an older one on the same machine upgrades in place (same install folder, user data untouched); running an older MSI over a newer install is blocked with a clear message instead of silently downgrading. Uninstalling also leaves your data, which **Settings → Delete my data** removes.
+Run it again after changing app or test-server code to cut a new installer build. `AevumLux/AevumLux.csproj`'s `<Version>` is the single source of truth — bump it before a real release and `build-installer.bat` reads it automatically, passing it into `Product.wxs` as a preprocessor variable, so both the app's assembly version and the MSI's package version always match with no separate edit. Installing a newer version over an older one on the same machine upgrades it (the old version's folder is removed, user data untouched); running an older MSI over a newer install is blocked with a clear message instead of silently downgrading. Uninstalling also leaves your data, which **Settings → Delete my data** removes.
 
 ---
 

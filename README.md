@@ -6,6 +6,22 @@ A Windows desktop app I built to actually understand OpenID Connect and OAuth 2.
 
 ---
 
+## Screenshots
+
+**Flow Simulator** runs a real flow against a provider, step by step, with each request and response and a note on what your own app has to do:
+
+![Flow Simulator running Authorization Code + PKCE](docs/images/flow-simulator.png)
+
+**Browser access (CORS)** reports whether a browser would let a single-page app read the provider's answers. Here the origin isn't allowed, so every check fails, and the panel says what a browser would do:
+
+![Browser access panel with three failed checks](docs/images/browser-access.png)
+
+**Flow Guides** teach each flow with a diagram, what you should see at each step, and the code to build it:
+
+![Authorization Code + PKCE guide with its diagram](docs/images/flow-guide.png)
+
+---
+
 ## Features
 
 Navigation is organised into tiers, roughly by how central each page is to real debugging work: core debugging tools first, informational/comparison tools second. Flow Simulator is always available; a Settings toggle controls whether it shows scenario picker/teaching text (and whether the Flow Guides and Concepts & Guides pages appear in navigation at all) or stays a clean, minimal debugging tool.

@@ -30,7 +30,7 @@
 
     <StackPanel Spacing="10">
         <TextBlock Style="{StaticResource Body}" Text="A person signs in at an identity server, and your app receives a short-lived code that it exchanges for tokens. PKCE ties the code to the app that started the sign-in, so a stolen code is useless. Use it for any app with a user.&#10;This guide takes you from an empty folder to a working sign-in: your own identity server, an API and a client." />
-        <Button Content="First see it work: open in Flow Simulator" Click="OpenSimulator_Click" />
+        <Button Style="{StaticResource AccentButtonStyle}" Content="First see it work: open in Flow Simulator" Click="OpenSimulator_Click" />
         <TextBlock Style="{StaticResource Body}" Text="That runs the flow against the bundled test server (user test-user, password test-password). If it says the test server isn't running, press Start there. Read each step there, then come back and build it." />
         <TextBlock Style="{StaticResource Heading}" Text="The flow at a glance" />
         <TextBlock Style="{StaticResource Body}" Text="Read it top to bottom. The numbers are the order things happen in. Steps 2 and 4 pass through the browser, so anyone can see them; the secret stays in the app and travels only in step 5." />

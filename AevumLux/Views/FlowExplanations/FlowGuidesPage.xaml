@@ -133,7 +133,7 @@
                                 <TextBlock Text="⚠ Deprecated" Style="{StaticResource PageCaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                             </Border>
                         </StackPanel>
-                        <Button Content="Try it in Flow Simulator" Tag="scenario-implicit-happy-path" Click="OpenSimulator_Click" />
+                        <Button Style="{StaticResource AccentButtonStyle}" Content="Try it in Flow Simulator" Tag="scenario-implicit-happy-path" Click="OpenSimulator_Click" />
                         <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" TextWrapping="Wrap">
                             The authorize redirect returns the access token directly in the URL fragment instead of a code to exchange — no code-exchange step, no client authentication at all. <Run FontWeight="SemiBold">Removed in OAuth 2.1, which is still a draft.</Run>
                         </TextBlock>
@@ -168,7 +168,7 @@
                                 <TextBlock Text="⚠ Deprecated" Style="{StaticResource PageCaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                             </Border>
                         </StackPanel>
-                        <Button Content="Try it in Flow Simulator" Tag="scenario-ropc-happy-path" Click="OpenSimulator_Click" />
+                        <Button Style="{StaticResource AccentButtonStyle}" Content="Try it in Flow Simulator" Tag="scenario-ropc-happy-path" Click="OpenSimulator_Click" />
                         <TextBlock Style="{StaticResource PageBodyTextBlockStyle}" TextWrapping="Wrap">
                             The client app collects the user's raw username and password itself — in its own UI, not the identity provider's — and posts them directly to the token endpoint. The user never interacts with the identity provider at all. <Run FontWeight="SemiBold">Dropped in OAuth 2.1, which is still a draft.</Run>
                         </TextBlock>

@@ -31,7 +31,7 @@
     <StackPanel Spacing="10">
         <TextBlock Style="{StaticResource Body}" Text="Access tokens are short-lived so a stolen one stops working soon. A refresh token lets your app get a new access token without sending the user to sign in again. It isn't a way to sign in by itself: it is something you add to another flow." />
         <TextBlock Style="{StaticResource Body}" Text="This guide continues from Authorization Code + PKCE. Build that one first, then make the changes below." />
-        <Button Content="First see it work: get a refresh token in Flow Simulator" Click="OpenSimulator_Click" />
+        <Button Style="{StaticResource AccentButtonStyle}" Content="First see it work: get a refresh token in Flow Simulator" Click="OpenSimulator_Click" />
         <TextBlock Style="{StaticResource Body}" Text="Sign in there, copy the refresh_token from the token response, change the flow to Refresh Token, paste it and run." />
         <TextBlock Style="{StaticResource Heading}" Text="The flow at a glance" />
         <TextBlock Style="{StaticResource Body}" Text="What happens when an access token runs out, and the app renews it without bothering the user." />

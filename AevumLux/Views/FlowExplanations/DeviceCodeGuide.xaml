@@ -30,7 +30,7 @@
 
     <StackPanel Spacing="10">
         <TextBlock Style="{StaticResource Body}" Text="For devices where typing a password is awkward or impossible: TVs, command-line tools, machines with no browser. The device shows a short code; the person opens a web page on their phone or computer, signs in there and types it. Meanwhile the device keeps asking the server whether they have finished." />
-        <Button Content="First see it work: open in Flow Simulator" Click="OpenSimulator_Click" />
+        <Button Style="{StaticResource AccentButtonStyle}" Content="First see it work: open in Flow Simulator" Click="OpenSimulator_Click" />
         <TextBlock Style="{StaticResource Body}" Text="If it says the test server isn't running, press Start there." />
         <TextBlock Style="{StaticResource Heading}" Text="The flow at a glance" />
         <TextBlock Style="{StaticResource Body}" Text="The device has no browser or keyboard, so the person approves on another device while the first one waits." />

@@ -1285,7 +1285,7 @@ public sealed class FlowSimulatorService : IFlowSimulatorService
             StepNumber = 2,
             Title = "Identity provider validates and issues new tokens",
             InYourApp = status != FlowStepStatus.Success ? null : "Your step 2. Replace what you stored.\nDo: save the new access_token, and the new refresh_token if one is returned, over the old ones. On invalid_grant, send the user to sign in again.",
-            Explanation = "The server checks that the refresh token is still valid and hasn't already been used (refresh tokens are typically single-use — using one invalidates it, and the response includes a new one to use next time). If valid, it issues a fresh access token.",
+            Explanation = "The server checks that the refresh token is still valid. Some providers rotate refresh tokens: using one invalidates it, and the response includes a new one to use next time. Others return the same one again. If valid, it issues a fresh access token.",
             Status = status,
             StartedAt = completedAt ?? DateTime.UtcNow,
             CompletedAt = completedAt,

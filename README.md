@@ -193,4 +193,4 @@ Run it again after changing app or test-server code to cut a new installer build
 
 ## License
 
-MIT
+MIT ([LICENSE](LICENSE)). The components the installer bundles are listed with their licenses in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

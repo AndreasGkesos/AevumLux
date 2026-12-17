@@ -15,7 +15,6 @@
             <converters:BoolToInverseVisibilityConverter x:Key="BoolToInverseVisibilityConverter" />
             <converters:BoolNegationConverter x:Key="BoolNegationConverter" />
             <converters:StringToBoolConverter x:Key="StringToBoolConverter" />
-            <converters:BoolToAccentBrushConverter x:Key="BoolToAccentBrushConverter" />
             <converters:MatchBorderBrushConverter x:Key="MatchBorderBrushConverter" />
             <converters:EnumToIndexConverter x:Key="EnumToIndexConverter" />
             <converters:FlowTypeToVisibilityConverter x:Key="FlowTypeToVisibilityConverter" />

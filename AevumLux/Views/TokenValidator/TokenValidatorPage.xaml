@@ -167,7 +167,14 @@
                                 <TextBlock
                                     Text="{x:Bind ViewModel.Summary, Mode=OneWay}"
                                     Style="{StaticResource BodyStrongTextBlockStyle}"
-                                    Foreground="{x:Bind ViewModel.IsTokenValid, Mode=OneWay, Converter={StaticResource BoolToAccentBrushConverter}}"
+                                    Visibility="{x:Bind ViewModel.IsTokenValid, Mode=OneWay, Converter={StaticResource BoolToInverseVisibilityConverter}}"
+                                    TextWrapping="Wrap"
+                                    VerticalAlignment="Center" />
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.Summary, Mode=OneWay}"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                    Visibility="{x:Bind ViewModel.IsTokenValid, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                     TextWrapping="Wrap"
                                     VerticalAlignment="Center" />
                             </StackPanel>

@@ -186,7 +186,16 @@
                                                             Style="{StaticResource CaptionTextBlockStyle}"
                                                             TextWrapping="Wrap"
                                                             IsTextSelectionEnabled="True"
-                                                            Foreground="{x:Bind IsKey, Converter={StaticResource BoolToAccentBrushConverter}}" />
+                                                            Visibility="{x:Bind IsKey, Converter={StaticResource BoolToInverseVisibilityConverter}}" />
+
+                                                        <TextBlock
+                                                            Grid.Column="1"
+                                                            Text="{x:Bind Value}"
+                                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                                            TextWrapping="Wrap"
+                                                            IsTextSelectionEnabled="True"
+                                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                            Visibility="{x:Bind IsKey, Converter={StaticResource BoolToVisibilityConverter}}" />
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>

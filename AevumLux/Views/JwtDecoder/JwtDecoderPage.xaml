@@ -149,7 +149,16 @@
                                         Grid.Column="1"
                                         Text="{x:Bind ViewModel.ExpiryStatus, Mode=OneWay}"
                                         Style="{StaticResource CaptionTextBlockStyle}"
-                                        Foreground="{x:Bind ViewModel.IsExpired, Mode=OneWay, Converter={StaticResource BoolToAccentBrushConverter}}"
+                                        Visibility="{x:Bind ViewModel.IsExpired, Mode=OneWay, Converter={StaticResource BoolToInverseVisibilityConverter}}"
+                                        VerticalAlignment="Center"
+                                        TextWrapping="Wrap" />
+
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{x:Bind ViewModel.ExpiryStatus, Mode=OneWay}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                        Visibility="{x:Bind ViewModel.IsExpired, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                         VerticalAlignment="Center"
                                         TextWrapping="Wrap" />
                                 </Grid>

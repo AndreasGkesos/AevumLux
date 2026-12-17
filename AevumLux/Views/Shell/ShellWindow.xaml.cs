@@ -62,6 +62,42 @@ public sealed partial class ShellWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetWindowIcon();
         _appSettings.ShowFlowExplanationsChanged += (_, show) => RefreshFlowExplanationsVisibility(show);
+        ApplyTheme(_appSettings.Theme);
+        _appSettings.ThemeChanged += (_, theme) => ApplyTheme(theme);
+        // Windows changing its own theme matters when the app follows it.
+        RootGrid.ActualThemeChanged += (_, _) => ColourCaptionButtons();
+    }
+
+    private void ApplyTheme(AppTheme theme)
+    {
+        RootGrid.RequestedTheme = theme switch
+        {
+            AppTheme.Light => ElementTheme.Light,
+            AppTheme.Dark => ElementTheme.Dark,
+            _ => ElementTheme.Default,
+        };
+        ColourCaptionButtons();
+    }
+
+    /// <summary>
+    /// The minimize/maximize/close buttons are drawn by Windows and follow the Windows theme, not the
+    /// theme of the window's content, so they are coloured here to stay readable on the page behind them.
+    /// </summary>
+    private void ColourCaptionButtons()
+    {
+        var titleBar = AppWindow.TitleBar;
+        var dark = RootGrid.ActualTheme == ElementTheme.Dark;
+        var foreground = dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
+        var hover = dark ? Windows.UI.Color.FromArgb(32, 255, 255, 255) : Windows.UI.Color.FromArgb(24, 0, 0, 0);
+
+        titleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+        titleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+        titleBar.ButtonForegroundColor = foreground;
+        titleBar.ButtonHoverForegroundColor = foreground;
+        titleBar.ButtonPressedForegroundColor = foreground;
+        titleBar.ButtonHoverBackgroundColor = hover;
+        titleBar.ButtonPressedBackgroundColor = hover;
+        titleBar.ButtonInactiveForegroundColor = Windows.UI.Color.FromArgb(128, foreground.R, foreground.G, foreground.B);
     }
 
     private void SetWindowIcon()

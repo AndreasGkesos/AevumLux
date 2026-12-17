@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using AevumLux.Core.Services.Interfaces;
-using AevumLux.Logging;
+using AevumLux.Core.Services.Interfaces;using AevumLux.Logging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -23,6 +22,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _showFlowExplanations;
+
+    public ObservableCollection<string> Themes { get; } = ["Use Windows setting", "Light", "Dark"];
+
+    /// <summary>The theme's position in <see cref="Themes"/>, which is the order of <see cref="AppTheme"/>.</summary>
+    [ObservableProperty]
+    private int _selectedThemeIndex;
 
     [ObservableProperty]
     private TestIdpStatus _testIdpStatus;
@@ -62,6 +67,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
         _showFlowExplanations = appSettings.ShowFlowExplanations;
+        _selectedThemeIndex = (int)appSettings.Theme;
         _testIdpStatus = testIdp.Status;
         _selectedLogLevel = ToDisplayName(App.LevelSwitch.MinimumLevel);
 
@@ -100,6 +106,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         _appSettings.ShowFlowExplanations = value;
         if (_initialized)
             _logger.LogInformation("Setting changed. Setting={Setting} NewValue={NewValue}", nameof(ShowFlowExplanations), value);
+    }
+
+    partial void OnSelectedThemeIndexChanged(int value)
+    {
+        // The ComboBox reports -1 while its list is being rebuilt; keep the current theme then.
+        if (value < 0)
+            return;
+
+        _appSettings.Theme = (AppTheme)value;
+        if (_initialized)
+            _logger.LogInformation("Setting changed. Setting={Setting} NewValue={NewValue}", nameof(AppTheme), (AppTheme)value);
     }
 
     [RelayCommand]

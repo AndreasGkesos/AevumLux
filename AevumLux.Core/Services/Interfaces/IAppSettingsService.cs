@@ -14,4 +14,19 @@ public interface IAppSettingsService
 
     /// <summary>Raised whenever <see cref="ShowFlowExplanations"/> changes, so the shell can update live.</summary>
     event EventHandler<bool>? ShowFlowExplanationsChanged;
+
+    /// <summary>Gets or sets the colour theme of the app: follow Windows, or always light or dark.</summary>
+    AppTheme Theme { get; set; }
+
+    /// <summary>Raised whenever <see cref="Theme"/> changes, so the window can apply it live.</summary>
+    event EventHandler<AppTheme>? ThemeChanged;
+}
+
+/// <summary>Which colour theme the app uses.</summary>
+public enum AppTheme
+{
+    /// <summary>Follow the Windows setting.</summary>
+    System,
+    Light,
+    Dark,
 }

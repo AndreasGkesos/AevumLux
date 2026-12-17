@@ -45,6 +45,28 @@ public sealed class AppSettingsService : IAppSettingsService
     /// <inheritdoc/>
     public event EventHandler<bool>? ShowFlowExplanationsChanged;
 
+    /// <inheritdoc/>
+    public AppTheme Theme
+    {
+        get { lock (_lock) return _data.Theme; }
+        set
+        {
+            lock (_lock)
+            {
+                if (_data.Theme == value)
+                    return;
+
+                _data.Theme = value;
+                Save();
+            }
+
+            ThemeChanged?.Invoke(this, value);
+        }
+    }
+
+    /// <inheritdoc/>
+    public event EventHandler<AppTheme>? ThemeChanged;
+
     private SettingsData Load()
     {
         try
@@ -70,5 +92,6 @@ public sealed class AppSettingsService : IAppSettingsService
     private sealed class SettingsData
     {
         public bool ShowFlowExplanations { get; set; } = true;
+        public AppTheme Theme { get; set; } = AppTheme.System;
     }
 }

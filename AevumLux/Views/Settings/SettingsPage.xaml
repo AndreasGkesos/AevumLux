@@ -191,9 +191,12 @@
                     <TextBlock Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True">
                         <Run Text="AevumLux version " /><Run Text="{x:Bind ViewModel.AppVersion}" FontWeight="SemiBold" />
                     </TextBlock>
-                    <HyperlinkButton Content="github.com/AndreasGkesos/AevumLux"
-                                     NavigateUri="https://github.com/AndreasGkesos/AevumLux"
-                                     Padding="0" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="Project on GitHub:" Style="{StaticResource BodyTextBlockStyle}" VerticalAlignment="Center" />
+                        <HyperlinkButton Content="github.com/AndreasGkesos/AevumLux"
+                                         NavigateUri="https://github.com/AndreasGkesos/AevumLux"
+                                         Padding="0" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </StackPanel>

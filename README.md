@@ -17,16 +17,30 @@ Navigation is organised into tiers, roughly by how central each page is to real 
 | Token Validator | Signature (RSA and ECDSA), expiry, issuer and audience, each reported on its own, including "not checked". A second tab shows the provider's signing keys and raw JWKS, highlighting the key that signed the token |
 | Token Actions | Ask the provider about a token: UserInfo, introspection and revocation, with the request, response and what your own app should do |
 | Token Diff | Side-by-side diff of two tokens' claims |
-| Flow Simulator | Authorization Code + PKCE (public or confidential), Client Credentials, Device Code, Refresh Token, and the deprecated Implicit and Password flows, shown request by request with an "In your app" note for each step and a copyable `curl.exe` command, and a tile for every token a run returns (access, ID and refresh). ID tokens are validated, a provider's refusal is shown in its own words, and steps that couldn't be observed in the sign-in window say so |
+| Flow Simulator | Authorization Code + PKCE (public or confidential), Client Credentials, Device Code, Refresh Token, and the deprecated Implicit and Password flows, shown request by request with an "In your app" note for each step and a copyable `curl.exe` command, and a tile for every token a run returns (access, ID and refresh). ID tokens are validated, a provider's refusal is shown in its own words, steps that couldn't be observed in the sign-in window say so, and for a single-page app, a check of what its browser would let it read (see below) |
 | Providers | Save a provider's issuer, JWKS URI, client ID, redirect URI, scope and extra parameters. Client secrets are never saved |
 | Session History | What you typed and what you got back; cleared on close |
 | Flow Guides | Which flow to use, then a guide per flow for building it yourself: identity server, API and client in C# or TypeScript, with a diagram of the flow, what you should see at each step and what to check when it fails. Implicit and Password explain how to move away |
 | Concepts & Guides | What is not a flow but every real app needs. Terms: the words the guides use and where each is set up. Scopes, APIs and clients: how they fit together, with a worked example of two APIs. Sign-up and sign-out: creating an account with the best practices (hashed passwords, long-not-complex rules, email confirmation, the same answer for known and unknown addresses, rate limits) and ending both the app's and the server's session. Protect your API: a JwtBearer setup with scope, role and per-object checks, a middleware and a client that calls the API |
-| Settings | Show or hide the guides and flow explanations (on by default), run the bundled test identity server, open the log folder, set the log level, delete your data and see the app's version |
+| Settings | Choose a light, dark or Windows theme, show or hide the guides and flow explanations (on by default), run the bundled test identity server, open the log folder, set the log level, delete your data and see the app's version |
 
 ### Provider-specific parameters
 
 Providers accept or require parameters of their own, such as Auth0's `audience` or Google's `access_type=offline`. Flow Simulator's **Extra parameters** tab sends them with the `/authorize` (or device authorization) request, the `/token` request, or both.
+
+### Browser access (CORS) for single-page apps
+
+A single-page app calls the provider from the browser, which refuses to give the page an answer from another origin unless the server allows that origin (CORS). Postman and curl never refuse, so a rehearsal can work here and fail in the browser.
+
+Tick **Check browser access (CORS)** in Flow Simulator (or save the provider as a single-page app in Providers) for Authorization Code + PKCE or Refresh Token. The requests are then sent with the `Origin` a browser would add, taken from the redirect URI, and the token response step shows whether a browser would let the page read each answer:
+
+- the discovery document,
+- the token endpoint (and its preflight, if the request carries an `Authorization` header),
+- UserInfo, which always needs a preflight because of the bearer token.
+
+The report follows the browser's rules: an exact origin match (or `*`), one value only, a 2xx answer to the preflight, and `authorization` named in `Access-Control-Allow-Headers` (a `*` does not cover it). The token request is still sent when its check fails, so the rest of the flow shows. A failed UserInfo preflight is reported and the UserInfo request itself is not sent, as a browser would not send it. The test scenarios `ac-spa` (allowed) and `ac-spa-no-cors` (not allowed) show both outcomes.
+
+It is a report, not a browser: it covers these three requests, not the signing keys (JWKS) or your own API, which has its own CORS setting, and it can't say whether a provider such as Microsoft Entra accepts a single-page registration here.
 
 ---
 
@@ -58,11 +72,14 @@ Known issues, most important first:
 
 Planned, not started: a sign-out flow, calling your API with a token, and the system browser as a sign-in option.
 
+- **System browser sign-in** (coming): Flow Simulator will be able to open your real browser and receive the redirect on a local address, instead of the embedded window. That makes it work with providers that refuse embedded browsers (Google), and uses your existing sessions and passkeys.
+
 ---
 
 ## Known limitations
 
 - **Sign-in happens in an embedded browser.** Some providers restrict that (Google may refuse it). A real desktop or mobile app should use the system browser.
+- **The browser check reports, it doesn't enforce.** AevumLux isn't a browser: it sends the `Origin` and judges the answers. It doesn't cover the JWKS endpoint or your own API, and it has not been tried against a hosted provider.
 - **Microsoft Entra single-page registrations can't be used here.** Entra only redeems their codes from a browser origin. Register the redirect URI as a desktop or web platform to test.
 - **Client authentication is by client secret only** (no `private_key_jwt` or mutual TLS).
 - **The installer always adds a desktop shortcut**, including on upgrades, unless installed with `msiexec ... INSTALLDESKTOPSHORTCUT=0`.

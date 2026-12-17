@@ -95,6 +95,44 @@ This test IdP has no real user store, and only the device flow has an approval s
 
 ---
 
+## ac-spa
+
+**What it demonstrates:** A single-page app, and what its browser needs from the provider. The sign-in is the same as `ac-happy-path`, but the server also answers the app's origin (`http://localhost:7890`) with CORS headers on the discovery document, the token endpoint and UserInfo. The scenario lists that origin in `corsOrigins`. With **Check browser access (CORS)** on, Flow Simulator sends those requests with an `Origin` header and reports what a browser would do with each answer.
+
+**Client to use in AevumLux (seeded automatically as "AC — Single-page App", with the check already on):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `ac-spa` |
+| Client Secret | *(none — public client, uses PKCE instead)* |
+| Redirect URI | `http://localhost:7890/callback` |
+| Scope | `openid api offline_access` |
+
+**Login page credentials:** `test-user` / `test-password`.
+
+**Expected result:** `200 OK` on the token exchange. On the token response, the **Browser access** panel shows every check passed: the discovery document, the token endpoint, and UserInfo with its preflight. Run Refresh Token with the check on to see the same for a refresh.
+
+---
+
+## ac-spa-no-cors
+
+**What it demonstrates:** The same app on an origin the server was never told about (`http://localhost:7891`, not in any `corsOrigins`). The sign-in and the token exchange still work, because the server handles the requests. But the answers carry no `Access-Control-Allow-Origin`, so a real browser would hide every one of them from the app. This is the usual way a single-page app that worked in a test tool fails in the browser.
+
+**Client to use in AevumLux (seeded automatically as "AC — Single-page App, Origin Not Allowed", with the check already on):**
+| Field | Value |
+|---|---|
+| Issuer URL | `http://localhost:7087` |
+| Client ID | `ac-spa-no-cors` |
+| Client Secret | *(none — public client)* |
+| Redirect URI | `http://localhost:7891/callback` |
+| Scope | `openid api offline_access` |
+
+**Login page credentials:** `test-user` / `test-password`.
+
+**Expected result:** `200 OK` on the token exchange, but the **Browser access** panel shows each check failed: no `Access-Control-Allow-Origin` header. Fix it by adding the origin to the client's `corsOrigins` in `Scenarios/ac-spa-no-cors.json` and restarting the test IdP.
+
+---
+
 ## ac-wrong-redirect
 
 **What it demonstrates:** The server has this client registered with a different redirect URI (`http://localhost:9999/callback`) than the one AevumLux will send (`http://localhost:7890/callback`). This is one of the most common Authorization Code setup mistakes — a redirect URI that doesn't exactly match what's registered.
